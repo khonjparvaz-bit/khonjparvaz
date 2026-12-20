@@ -1,6 +1,8 @@
 'use strict';
 
 const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
 const { demoAdapter } = require('./adapters/demo');
 const { searchAcrossSuppliers } = require('./search');
 const { verifyPassword, rateLimitKey, createSession, getSession, destroySession, parseCookies } = require('./admin-auth');
@@ -11,6 +13,19 @@ const ADMIN_USERNAME = process.env.ADMIN_USERNAME || 'khonjparvaz';
 const ADMIN_PASSWORD_HASH = process.env.ADMIN_PASSWORD_HASH || '';
 const COOKIE_NAME = 'kp_admin_session';
 const SECURE_COOKIE = process.env.NODE_ENV === 'production';
+const STATIC_ROOT = path.resolve(process.env.STATIC_ROOT || path.join(__dirname, '..', '..'));
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.jpeg': 'image/jpeg',
+  '.jpg': 'image/jpeg',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon'
+};
 
 function send(res, status, payload, extraHeaders = {}) {
   res.writeHead(status, {
@@ -53,14 +68,42 @@ function currentAdmin(req) {
   return { token, user: getSession(token) };
 }
 
-const server = http.createServer(async (req, res) => {
-  const path = (req.url || '').split('?')[0];
+async function serveStatic(req, res, pathname) {
+  let decoded;
+  try { decoded = decodeURIComponent(pathname); } catch { return send(res, 400, { error: 'Bad path' }); }
+  if (decoded.includes('\\') || decoded.split('/').some(part => part.startsWith('.'))) {
+    return send(res, 404, { error: 'Not found' });
+  }
+  const relative = decoded === '/' ? 'index.html' : decoded === '/admin' || decoded === '/admin/' ? 'admin/index.html' : decoded.replace(/^\/+/, '');
+  const first = relative.split('/')[0];
+  if (['backend', 'docs', 'node_modules', '.github'].includes(first)) return send(res, 404, { error: 'Not found' });
+  const filePath = path.resolve(STATIC_ROOT, relative);
+  if (!filePath.startsWith(STATIC_ROOT + path.sep)) return send(res, 404, { error: 'Not found' });
+  try {
+    const stat = await fs.promises.stat(filePath);
+    if (!stat.isFile()) return send(res, 404, { error: 'Not found' });
+    const data = await fs.promises.readFile(filePath);
+    res.writeHead(200, {
+      'content-type': MIME[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
+      'content-length': data.length,
+      'x-content-type-options': 'nosniff',
+      'referrer-policy': 'strict-origin-when-cross-origin',
+      'cache-control': path.extname(filePath).toLowerCase() === '.html' ? 'no-cache' : 'public, max-age=3600'
+    });
+    return res.end(data);
+  } catch {
+    return send(res, 404, { error: 'Not found' });
+  }
+}
 
-  if (req.method === 'GET' && path === '/health') {
+const server = http.createServer(async (req, res) => {
+  const pathName = (req.url || '').split('?')[0];
+
+  if (req.method === 'GET' && pathName === '/health') {
     return send(res, 200, { ok: true, service: 'khonjparvaz-backend' });
   }
 
-  if (req.method === 'POST' && path === '/api/admin/login') {
+  if (req.method === 'POST' && pathName === '/api/admin/login') {
     if (!ADMIN_PASSWORD_HASH) {
       return send(res, 503, { error: 'Admin authentication is not configured. Set ADMIN_PASSWORD_HASH on the server.' });
     }
@@ -80,41 +123,45 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  if (req.method === 'GET' && path === '/api/admin/me') {
+  if (req.method === 'GET' && pathName === '/api/admin/me') {
     const { user } = currentAdmin(req);
     return user ? send(res, 200, { authenticated: true, username: user.username }) : send(res, 401, { authenticated: false });
   }
 
-  if (req.method === 'POST' && path === '/api/admin/logout') {
+  if (req.method === 'POST' && pathName === '/api/admin/logout') {
     const { token } = currentAdmin(req);
     destroySession(token);
     return send(res, 200, { ok: true }, { 'set-cookie': cookieHeader('', true) });
   }
 
-  if (req.method !== 'POST' || path !== '/api/flights/search') {
-    return send(res, 404, { error: 'Not found' });
+  if (req.method === 'POST' && pathName === '/api/flights/search') {
+    try {
+      const body = await readJson(req);
+      if (!body.origin || !body.destination || !body.departureDate) {
+        return send(res, 400, { error: 'origin, destination and departureDate are required' });
+      }
+      const result = await searchAcrossSuppliers({
+        query: body,
+        adapters: [demoAdapter],
+        timeoutMs: 2500,
+        sort: body.sort === 'best' ? 'best' : 'cheapest'
+      });
+      return send(res, 200, {
+        ...result,
+        warning: 'DEMO DATA ONLY — not live availability, not a quote, and not bookable.'
+      });
+    } catch (error) {
+      return send(res, 400, { error: error.message || 'Bad request' });
+    }
   }
 
-  try {
-    const body = await readJson(req);
-    if (!body.origin || !body.destination || !body.departureDate) {
-      return send(res, 400, { error: 'origin, destination and departureDate are required' });
-    }
-    const result = await searchAcrossSuppliers({
-      query: body,
-      adapters: [demoAdapter],
-      timeoutMs: 2500,
-      sort: body.sort === 'best' ? 'best' : 'cheapest'
-    });
-    return send(res, 200, {
-      ...result,
-      warning: 'DEMO DATA ONLY — not live availability, not a quote, and not bookable.'
-    });
-  } catch (error) {
-    return send(res, 400, { error: error.message || 'Bad request' });
+  if (req.method === 'GET' && !pathName.startsWith('/api/')) {
+    return serveStatic(req, res, pathName);
   }
+
+  return send(res, 404, { error: 'Not found' });
 });
 
-server.listen(PORT, () => {
-  process.stdout.write('Khonj Parvaz backend listening on ' + PORT + '\n');
+server.listen(PORT, '0.0.0.0', () => {
+  process.stdout.write('Khonj Parvaz app listening on ' + PORT + '\n');
 });
