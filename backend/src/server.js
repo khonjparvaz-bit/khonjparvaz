@@ -61,5 +61,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, () => {
-  process.stdout.write('Khonj Parvaz search core listening on ' + PORT + '\\n');
+  process.stdout.write('Khonj Parvaz search core listening on ' + PORT + '\n');
 });
