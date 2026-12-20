@@ -37,7 +37,7 @@
     <div class="tag">نسخه در حال توسعه</div>
   </header>
   <main>
-    <div class="notice"><b>وضعیت فعلی:</b> این صفحه رابط کاربری اولیه پنل است. هنوز به پایگاه داده، درگاه پرداخت یا پنل تأمین‌کنندگان متصل نیست؛ بنابراین اعداد زیر صرفاً نمونه نمایشی هستند و اطلاعات واقعی فروش نیستند.</div>
+    <div class="notice"><b>وضعیت فعلی:</b> ورود مدیر به API بک‌اند متصل شده است، اما برای کارکردن باید بک‌اند روی سرور امن راه‌اندازی و از همان دامنه یا از طریق reverse proxy در دسترس باشد. آمار داشبورد هنوز نمونه نمایشی است.</div>
     <div class="layout">
       <section class="card">
         <h1>ورود مدیر</h1>
@@ -46,9 +46,9 @@
           <label for="username">نام کاربری</label>
           <input id="username" name="username" value="khonjparvaz" autocomplete="username" readonly>
           <label for="password">رمز عبور</label>
-          <input id="password" name="password" type="password" placeholder="رمز عبور مدیر" autocomplete="current-password">
-          <button type="submit">ورود به پنل</button>
-          <div class="msg" id="login-msg" role="status">ورود تا زمان راه‌اندازی احراز هویت امن سمت سرور غیرفعال است. هنوز رمز عبوری ساخته نشده است.</div>
+          <input id="password" name="password" type="password" placeholder="رمز عبور مدیر" autocomplete="current-password" required>
+          <button id="submit" type="submit">ورود به پنل</button>
+          <div class="msg" id="login-msg" role="status">رمز عبور فقط به بک‌اند ارسال می‌شود و در این صفحه ذخیره نمی‌شود.</div>
         </form>
       </section>
       <section class="card">
@@ -70,10 +70,34 @@
   </main>
   <footer>خنج پرواز · پنل مدیریت</footer>
   <script>
-    document.getElementById('login').addEventListener('submit', function(event){
+    const API_BASE = window.KHONJPARVAZ_API_BASE || '';
+    const form = document.getElementById('login');
+    const button = document.getElementById('submit');
+    const message = document.getElementById('login-msg');
+    form.addEventListener('submit', async function(event) {
       event.preventDefault();
-      document.getElementById('login-msg').textContent =
-        'ورود انجام نشد: سرویس احراز هویت هنوز پیاده‌سازی و متصل نشده است. برای امنیت حساب مدیر، رمز را در این نسخه وارد یا ذخیره نکنید.';
+      button.disabled = true;
+      message.textContent = 'در حال بررسی اطلاعات ورود…';
+      try {
+        const response = await fetch(API_BASE + '/api/admin/login', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            username: document.getElementById('username').value,
+            password: document.getElementById('password').value
+          })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'ورود انجام نشد.');
+        message.textContent = 'ورود مدیر تأیید شد. اتصال صفحات داخلی پنل هنوز در حال توسعه است.';
+        form.reset();
+        document.getElementById('username').value = 'khonjparvaz';
+      } catch (error) {
+        message.textContent = error.message || 'ارتباط با سرور برقرار نشد.';
+      } finally {
+        button.disabled = false;
+      }
     });
   </script>
 </body>
