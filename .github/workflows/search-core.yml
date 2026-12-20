@@ -1,0 +1,21 @@
+name: Search core tests
+
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".github/workflows/search-core.yml"
+  push:
+    branches:
+      - "feature/search-engine-core"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm test
+        working-directory: backend
