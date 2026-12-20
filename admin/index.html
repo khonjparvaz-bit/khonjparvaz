@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102a43">
+  <title>پنل مدیریت | خنج پرواز</title>
+  <style>
+    :root{font-family:Tahoma,Arial,sans-serif;color:#172b4d;background:#f3f6fa;font-synthesis:none}
+    *{box-sizing:border-box}body{margin:0}button,input{font:inherit}
+    .top{background:#102a43;color:#fff;padding:22px max(20px,calc((100% - 1180px)/2));display:flex;align-items:center;justify-content:space-between;gap:16px}
+    .brand{font-size:21px;font-weight:800}.sub{color:#c6d5e3;font-size:12px;margin-top:6px}
+    .tag{border:1px solid #7891a8;border-radius:20px;padding:7px 12px;font-size:12px}
+    main{max-width:1180px;margin:28px auto;padding:0 18px}
+    .notice{background:#fff8e6;border:1px solid #f1d48b;color:#775514;border-radius:12px;padding:14px 16px;line-height:1.9;font-size:13px;margin-bottom:20px}
+    .layout{display:grid;grid-template-columns:300px 1fr;gap:20px;align-items:start}
+    .card{background:white;border:1px solid #e4eaf1;border-radius:16px;padding:22px;box-shadow:0 5px 20px #17324d0a}
+    h1{font-size:21px;margin:0 0 8px}h2{font-size:16px;margin:0 0 18px}.muted{color:#718096;font-size:13px;line-height:1.8}
+    label{display:block;font-size:13px;margin:18px 0 8px}input{width:100%;padding:13px;border:1px solid #d5dee8;border-radius:9px;background:#fff}
+    button{border:0;border-radius:9px;padding:13px 16px;background:#087e8b;color:white;font-weight:700;width:100%;margin-top:16px;cursor:pointer}
+    button:disabled{opacity:.55;cursor:not-allowed}.msg{font-size:12px;color:#8a5b12;line-height:1.8;margin-top:12px}
+    .preview-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+    .demo{background:#fff1d6;color:#81560a;padding:6px 10px;border-radius:20px;font-size:11px}
+    .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+    .stat{background:#f8fafc;border:1px solid #e8edf3;border-radius:12px;padding:15px}
+    .stat small{color:#718096}.stat strong{display:block;font-size:21px;margin-top:12px}
+    .sections{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+    .tile{border:1px solid #e5ebf2;border-radius:12px;padding:16px}.tile b{display:block;margin-bottom:8px}.tile span{font-size:12px;color:#718096;line-height:1.8}
+    footer{text-align:center;color:#8795a5;font-size:11px;padding:28px}
+    @media(max-width:850px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}}
+    @media(max-width:480px){.stats,.sections{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}}
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div><div class="brand">خنج پرواز | پنل مدیریت</div><div class="sub">مدیریت فروش و خدمات آژانس هواپیمایی</div></div>
+    <div class="tag">نسخه در حال توسعه</div>
+  </header>
+  <main>
+    <div class="notice"><b>وضعیت فعلی:</b> این صفحه رابط کاربری اولیه پنل است. هنوز به پایگاه داده، درگاه پرداخت یا پنل تأمین‌کنندگان متصل نیست؛ بنابراین اعداد زیر صرفاً نمونه نمایشی هستند و اطلاعات واقعی فروش نیستند.</div>
+    <div class="layout">
+      <section class="card">
+        <h1>ورود مدیر</h1>
+        <p class="muted">برای دسترسی به مدیریت خنج پرواز</p>
+        <form id="login">
+          <label for="username">نام کاربری</label>
+          <input id="username" name="username" value="khonjparvaz" autocomplete="username" readonly>
+          <label for="password">رمز عبور</label>
+          <input id="password" name="password" type="password" placeholder="رمز عبور مدیر" autocomplete="current-password">
+          <button type="submit">ورود به پنل</button>
+          <div class="msg" id="login-msg" role="status">ورود تا زمان راه‌اندازی احراز هویت امن سمت سرور غیرفعال است. هنوز رمز عبوری ساخته نشده است.</div>
+        </form>
+      </section>
+      <section class="card">
+        <div class="preview-head"><h2>نمای کلی مدیریت</h2><span class="demo">پیش‌نمایش آزمایشی</span></div>
+        <div class="stats">
+          <div class="stat"><small>فروش امروز</small><strong>—</strong></div>
+          <div class="stat"><small>سفارش‌های باز</small><strong>—</strong></div>
+          <div class="stat"><small>در انتظار صدور</small><strong>—</strong></div>
+          <div class="stat"><small>سود خالص</small><strong>—</strong></div>
+        </div>
+        <div class="sections">
+          <div class="tile"><b>سفارش‌ها و بلیط‌ها</b><span>جست‌وجو، مشاهده وضعیت پرداخت، صدور و پیگیری سفارش‌ها</span></div>
+          <div class="tile"><b>تأمین‌کنندگان</b><span>وضعیت اتصال، پاسخ‌گویی و خطاهای هر سرویس</span></div>
+          <div class="tile"><b>گزارش‌های مالی</b><span>فروش، کمیسیون، سود، کنسلی و استرداد</span></div>
+          <div class="tile"><b>تنظیمات و کاربران</b><span>مدیریت دسترسی‌ها، ثبت رویدادها و توقف اضطراری اپراتور</span></div>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer>خنج پرواز · پنل مدیریت</footer>
+  <script>
+    document.getElementById('login').addEventListener('submit', function(event){
+      event.preventDefault();
+      document.getElementById('login-msg').textContent =
+        'ورود انجام نشد: سرویس احراز هویت هنوز پیاده‌سازی و متصل نشده است. برای امنیت حساب مدیر، رمز را در این نسخه وارد یا ذخیره نکنید.';
+    });
+  </script>
+</body>
+</html>
