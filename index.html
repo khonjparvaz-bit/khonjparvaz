@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KHONJPARVAZ | آژانس هواپیمایی خنج پرواز</title>
+  <meta name="description" content="آژانس هواپیمایی خنج پرواز - خرید بلیط هواپیما، تور داخلی و خارجی، رزرو هتل و ویزا">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: Tahoma, 'Segoe UI', Arial, sans-serif;
+      line-height: 1.7;
+      color: #1a1a2e;
+      background: #f8fafc;
+    }
+
+    a {
+      text-decoration: none;
+      color: inherit;
+    }
+
+    /* Header */
+    header {
+      background: #0f172a;
+      color: #fff;
+      padding: 16px 0;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    .header-inner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 1.4rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+
+    .logo img {
+      height: 48px;
+      width: auto;
+      border-radius: 6px;
+      background: #fff;
+      padding: 4px;
+    }
+
+    .logo span {
+      color: #38bdf8;
+    }
+
+    nav {
+      display: flex;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+
+    nav a {
+      color: #e2e8f0;
+      font-size: 0.95rem;
+      transition: color 0.2s;
+    }
+
+    nav a:hover {
+      color: #38bdf8;
+    }
+
+    /* Hero */
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+      color: #fff;
+      padding: 80px 0 90px;
+      text-align: center;
+    }
+
+    .hero h1 {
+      font-size: 2.4rem;
+      margin-bottom: 16px;
+      font-weight: 700;
+    }
+
+    .hero p {
+      font-size: 1.15rem;
+      color: #cbd5e1;
+      max-width: 600px;
+      margin: 0 auto 32px;
+    }
+
+    .hero-btns {
+      display: flex;
+      gap: 14px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-block;
+      padding: 12px 28px;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+
+    .btn-primary {
+      background: #38bdf8;
+      color: #0f172a;
+    }
+
+    .btn-primary:hover {
+      background: #7dd3fc;
+    }
+
+    .btn-outline {
+      border: 2px solid #38bdf8;
+      color: #38bdf8;
+    }
+
+    .btn-outline:hover {
+      background: #38bdf8;
+      color: #0f172a;
+    }
+
+    /* Sections */
+    section {
+      padding: 70px 0;
+    }
+
+    .section-title {
+      text-align: center;
+      font-size: 1.8rem;
+      margin-bottom: 12px;
+      color: #0f172a;
+    }
+
+    .section-subtitle {
+      text-align: center;
+      color: #64748b;
+      margin-bottom: 48px;
+      font-size: 1.05rem;
+    }
+
+    /* Services */
+    .services-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 24px;
+    }
+
+    .service-card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 28px 24px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+      text-align: center;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .service-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.1);
+    }
+
+    .service-icon {
+      font-size: 2.4rem;
+      margin-bottom: 14px;
+    }
+
+    .service-card h3 {
+      font-size: 1.15rem;
+      margin-bottom: 8px;
+      color: #0f172a;
+    }
+
+    .service-card p {
+      color: #64748b;
+      font-size: 0.95rem;
+    }
+
+    /* About */
+    .about {
+      background: #fff;
+    }
+
+    .about-content {
+      max-width: 700px;
+      margin: 0 auto;
+      text-align: center;
+      color: #475569;
+      font-size: 1.05rem;
+    }
+
+    /* Contact */
+    .contact-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 28px;
+    }
+
+    .contact-card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 28px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+      text-align: center;
+    }
+
+    .contact-card h3 {
+      font-size: 1.1rem;
+      margin-bottom: 12px;
+      color: #0f172a;
+    }
+
+    .contact-card p,
+    .contact-card a {
+      color: #475569;
+      font-size: 1rem;
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    .contact-card a:hover {
+      color: #0284c7;
+    }
+
+    .phone {
+      font-size: 1.15rem !important;
+      font-weight: 600;
+      color: #0f172a !important;
+      direction: ltr;
+      display: inline-block;
+    }
+
+    /* Footer */
+    footer {
+      background: #0f172a;
+      color: #94a3b8;
+      padding: 28px 0;
+      text-align: center;
+      font-size: 0.9rem;
+    }
+
+    footer strong {
+      color: #e2e8f0;
+    }
+
+    @media (max-width: 600px) {
+      .hero h1 {
+        font-size: 1.8rem;
+      }
+      .hero p {
+        font-size: 1rem;
+      }
+      nav {
+        gap: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="container header-inner">
+      <a href="#" class="logo">
+        <img src="logo.jpeg" alt="خنج پرواز">
+        <span>KHONJ<span style="color:#38bdf8">PARVAZ</span></span>
+      </a>
+      <nav>
+        <a href="#services">خدمات</a>
+        <a href="#about">درباره ما</a>
+        <a href="#contact">تماس با ما</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="container">
+      <img src="logo.jpeg" alt="خنج پرواز" style="height: 110px; width: auto; margin-bottom: 24px; background: #fff; border-radius: 12px; padding: 8px;">
+      <h1>آژانس هواپیمایی خنج پرواز</h1>
+      <p>بلیط هواپیما، تور داخلی و خارجی، رزرو هتل و اخذ ویزا با بهترین قیمت و پشتیبانی سریع</p>
+      <div class="hero-btns">
+        <a href="#contact" class="btn btn-primary">تماس با پشتیبانی</a>
+        <a href="https://instagram.com/khonjparvaz" target="_blank" rel="noopener" class="btn btn-outline">اینستاگرام ما</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Services -->
+  <section id="services">
+    <div class="container">
+      <h2 class="section-title">خدمات ما</h2>
+      <p class="section-subtitle">همه چیز برای یک سفر راحت و مطمئن</p>
+      <div class="services-grid">
+        <div class="service-card">
+          <div class="service-icon">✈️</div>
+          <h3>بلیط هواپیما</h3>
+          <p>بلیط داخلی و خارجی با بهترین نرخ روز</p>
+        </div>
+        <div class="service-card">
+          <div class="service-icon">🌍</div>
+          <h3>تور داخلی و خارجی</h3>
+          <p>تورهای متنوع با اقامت و گشت کامل</p>
+        </div>
+        <div class="service-card">
+          <div class="service-icon">🏨</div>
+          <h3>رزرو هتل</h3>
+          <p>رزرو هتل در ایران و خارج از کشور</p>
+        </div>
+        <div class="service-card">
+          <div class="service-icon">🛂</div>
+          <h3>ویزا و اقامت</h3>
+          <p>اخذ ویزا و خدمات اقامتی</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- About -->
+  <section id="about" class="about">
+    <div class="container">
+      <h2 class="section-title">درباره KHONJPARVAZ</h2>
+      <p class="section-subtitle">همراه مطمئن شما در مسیر سفر</p>
+      <div class="about-content">
+        <p>
+          آژانس هواپیمایی <strong>خنج پرواز</strong> با هدف ارائه خدمات مسافرتی با کیفیت و قیمت مناسب فعالیت می‌کند.
+          ما بلیط هواپیما، تور، هتل و ویزا را با پشتیبانی سریع و پاسخگو در اختیار شما قرار می‌دهیم.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Contact -->
+  <section id="contact">
+    <div class="container">
+      <h2 class="section-title">تماس با ما</h2>
+      <p class="section-subtitle">آماده پاسخگویی به شما هستیم</p>
+      <div class="contact-grid">
+        <div class="contact-card">
+          <h3>پشتیبانی</h3>
+          <a href="tel:09199196686" class="phone">0919 919 6686</a>
+          <a href="tel:07152629404" class="phone">0715 262 9404</a>
+        </div>
+        <div class="contact-card">
+          <h3>آدرس</h3>
+          <p>شهرستان خنج</p>
+          <p>خیابان پیروزی، نبش میدان مظلوم خنجی</p>
+        </div>
+        <div class="contact-card">
+          <h3>شبکه‌های اجتماعی</h3>
+          <a href="https://instagram.com/khonjparvaz" target="_blank" rel="noopener">اینستاگرام: @khonjparvaz</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer>
+    <div class="container">
+      <img src="logo.jpeg" alt="خنج پرواز" style="height: 50px; width: auto; margin-bottom: 12px; background: #fff; border-radius: 8px; padding: 4px;">
+      <p>© ۱۴۰۴ <strong>KHONJPARVAZ</strong> — آژانس هواپیمایی خنج پرواز</p>
+      <p style="margin-top:6px;">همه حقوق محفوظ است</p>
+    </div>
+  </footer>
+
+</body>
+</html>
