@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
+const fs = require('node:fs');
 
 test('admin API login, protected routes, session and logout work together', async t => {
   const password = 'test-only-password-123';
@@ -37,6 +38,13 @@ test('admin API login, protected routes, session and logout work together', asyn
     await new Promise(resolve => setTimeout(resolve, 50));
   }
   assert.equal(ready, true, 'server should start');
+
+  const adminPage = fs.readFileSync(path.join(__dirname, '../../admin/index.html'), 'utf8');
+  assert.match(adminPage, /fetch\(API_BASE \+ '\/api\/admin\/login'/);
+  assert.match(adminPage, /fetch\(API_BASE \+ '\/api\/admin\/me'/);
+  assert.match(adminPage, /fetch\(API_BASE \+ '\/api\/admin\/logout'/);
+  assert.match(adminPage, /credentials: 'include'/);
+  assert.match(adminPage, /window\.setInterval\(checkSession, 60000\)/);
 
   const protectedResponse = await fetch(base + '/api/admin/orders');
   assert.equal(protectedResponse.status, 401);
