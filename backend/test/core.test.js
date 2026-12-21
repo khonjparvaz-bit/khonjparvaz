@@ -53,6 +53,12 @@ test('international target outside policy is rejected', () => {
   }), RangeError);
 });
 
+test('pricing rejects amounts beyond the safe integer range', () => {
+  assert.throws(() => calculateCustomerPrice({
+    baseFareToman: Number.MAX_SAFE_INTEGER, routeType: 'domestic'
+  }), RangeError);
+});
+
 test('best ranking favors lower combined price, duration and stops', () => {
   const flights = [
     { id: 'A', customerPriceToman: 10_000, durationMinutes: 300, stops: 2 },
