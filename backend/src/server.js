@@ -12,7 +12,7 @@ const MAX_BODY_BYTES = 16 * 1024;
 const ADMIN_USERNAME = process.env.ADMIN_USERNAME || 'khonjparvaz';
 const ADMIN_PASSWORD_HASH = process.env.ADMIN_PASSWORD_HASH || '';
 const COOKIE_NAME = 'kp_admin_session';
-const SECURE_COOKIE = process.env.NODE_ENV === 'production';
+const SECURE_COOKIE = process.env.NODE_ENV !== 'development';
 const STATIC_ROOT = path.resolve(process.env.STATIC_ROOT || path.join(__dirname, '..', '..'));
 const MIME = {
   '.html': 'text/html; charset=utf-8',
