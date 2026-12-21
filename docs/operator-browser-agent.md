@@ -19,25 +19,38 @@ limited manual fill/click/key actions using CSS selectors.
 ## Security and lifecycle
 - Supplier credentials are accepted only by authenticated admin endpoints.
 - Credentials are not persisted, logged, or returned in status responses.
-- Browser sessions are memory-only, limited to three concurrent sessions, and
+- Browser sessions are memory-only, limited to one concurrent session by default (up to three by explicit configuration), and
   automatically expire after 20 minutes. Restarting the service ends them.
-- Browser actions are restricted to the currently loaded supplier host and to
-  fill, click, and a small allowlist of keyboard keys. Arbitrary JavaScript and
-  navigation are not exposed.
+- Browser actions stay on the exact HTTPS hostname configured for the selected
+  supplier. Clicks are allowlisted for login, search, or human verification;
+  transaction-labelled actions and Enter are blocked. Arbitrary JavaScript and
+  navigation are not exposed. CAPTCHA and OTP detection is repeated after
+  manual actions so the panel can flag human attention.
 - Only the three explicitly configured HTTPS supplier portals are allowed.
 
 ## Runtime
-Build and deploy with `backend/Dockerfile` (repository root as build context),
-then set `OPERATOR_BROWSER_ENABLED=true` on the staging service. The current
-Node-runtime Render service does not include the Chromium runtime; use a
-separate Docker-based staging service or explicitly convert staging to Docker.
-Do not enable on production until staging tests and supplier permission checks
-are complete.
+Build and deploy with `backend/Dockerfile` (repository root as build context).
+`render.staging.yaml` selects Docker, the feature branch, a single browser
+session, and `OPERATOR_BROWSER_ENABLED=true`; it keeps `ADMIN_PASSWORD_HASH`
+and `ADMIN_SETUP_TOKEN` unsynced so their values stay in Render's environment
+settings. The active Render service must be deliberately updated to this
+configuration and deployed before Chromium is available there. Do not enable
+on production.
+
+`/api/flights/search` still uses demo data. Prices in the search core are
+normalized to whole toman. Domestic agency profit is at least 500,000 toman;
+international profit defaults to 1,500,000 toman and accepts 1,000,000 to
+2,000,000. Supplier commission counts toward that target, and only the shortfall
+is added to the fare. A gateway-fee calculation is kept as a separate line item;
+its defaults are zero until a payment provider and its fees are configured.
 
 ## Next implementation stage
 After the agency account page layouts and supplier terms are verified, implement
-and test a separate search adapter for each portal. Each adapter must use
-supplier-supported page workflows, capture route/date/passenger inputs, extract
-fare and baggage/rule details, normalize Rial to Toman, and apply the agency
+and test a separate search adapter for each portal. This requires authorized
+agency account access and inspection of the real search pages; until then there
+is no site-specific search, live fare extraction, or operational comparison.
+Adapters must capture route/date/passenger inputs, extract fare and
+baggage/rule details, normalize Rial to Toman, and apply the agency
 commission/markup rules. Human verification must remain available at every
-stage. Only then can cross-supplier comparison be treated as operational.
+stage. Booking, payment, ticket issuance, refund, and cancellation stay outside
+this operator until a separately approved transaction workflow is designed.
