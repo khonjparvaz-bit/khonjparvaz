@@ -44,8 +44,8 @@ function readHidden(prompt) {
 }
 
 async function main() {
-  const password = await readHidden('New admin password (minimum 12 characters): ');
-  if ([...password].length < 12) throw new Error('Password must be at least 12 characters.');
+  const password = await readHidden('New admin password (minimum 14 characters): ');
+  if ([...password].length < 14) throw new Error('Password must be at least 14 characters.');
   const confirmation = await readHidden('Confirm new admin password: ');
   if (password !== confirmation) throw new Error('Passwords do not match.');
 
