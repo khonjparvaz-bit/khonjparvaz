@@ -111,6 +111,10 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && pathName === '/health')
     return send(res, 200, { ok: true, service: 'khonjparvaz-backend' });
 
+  // Authenticated connectivity probe only: this route never launches a supplier browser.
+  if (req.method === 'POST' && pathName === '/api/admin/operator/check')
+    return send(res, 200, { ok: true, message: 'ارتباط مرورگر با سرور برقرار است؛ هیچ تأمین‌کننده‌ای باز نشده است.' });
+
   if (req.method === 'POST' && pathName === '/api/admin/setup') {
     if (ADMIN_PASSWORD_HASH) return send(res, 409, { error: 'راه‌اندازی قبلاً انجام شده است. از صفحه ورود استفاده کنید.' });
     if (ADMIN_SETUP_TOKEN.length < 32) return send(res, 503, { error: 'راه‌اندازی امن هنوز توسط مدیر سرور فعال نشده است.' });
