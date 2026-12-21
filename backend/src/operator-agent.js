@@ -11,11 +11,28 @@ const SUPPLIERS = Object.freeze({
 });
 
 const sessions = new Map();
-const MAX_SESSIONS = 3;
+const requestedSessionLimit = Number.parseInt(process.env.OPERATOR_MAX_SESSIONS || '1', 10);
+const MAX_SESSIONS = Number.isInteger(requestedSessionLimit) ? Math.min(3, Math.max(1, requestedSessionLimit)) : 1;
 const SESSION_TTL_MS = 20 * 60 * 1000;
+const HUMAN_VERIFICATION = /captcha|recaptcha|hcaptcha|کپچا|کد امنیتی|رمز یک.?بار مصرف|otp|one.?time password|security code|verify code|two.?factor|authenticator/i;
+const TRANSACTION_ACTION = /رزرو|خرید|پرداخت|صدور|کنسل|لغو|استرداد|book|reserve|purchase|pay|payment|checkout|issue|cancel|refund|ticket/i;
+const SAFE_CLICK_ACTION = /(?:ورود|log\s?in|sign\s?in|جست(?:جو|‌وجو)|search|تأیید کد|تایید کد|verify|captcha|کد امنیتی|otp)/i;
+
+function hasHumanVerificationText(value) {
+  return HUMAN_VERIFICATION.test(String(value || ''));
+}
+
+function isTransactionAction(value) {
+  return TRANSACTION_ACTION.test(String(value || ''));
+}
+
+function isSafeClickLabel(value) {
+  return SAFE_CLICK_ACTION.test(String(value || ''));
+}
 
 async function closeSession(session) {
-  sessions.delete(session.id);
+  if (session.expiryTimer) clearTimeout(session.expiryTimer);
+  if (sessions.get(session.id) === session) sessions.delete(session.id);
   session.state = 'stopped';
   await session.browser.close().catch(() => {});
 }
@@ -23,7 +40,42 @@ async function closeSession(session) {
 async function pruneSessions() {
   const now = Date.now();
   for (const session of sessions.values()) {
-    if (now - Date.parse(session.startedAt) > SESSION_TTL_MS) await closeSession(session);
+    if (now - session.startedAtMs >= SESSION_TTL_MS) await closeSession(session);
+  }
+}
+
+function expireSessionLater(session) {
+  session.expiryTimer = setTimeout(() => { void closeSession(session); }, SESSION_TTL_MS);
+  session.expiryTimer.unref?.();
+}
+
+async function isHumanVerificationRequired(page) {
+  const evidence = await page.evaluate(() => ({
+    text: (document.body?.innerText || '').slice(0, 5000),
+    frames: Array.from(document.querySelectorAll('iframe')).map(frame => frame.src || '').join(' '),
+    fields: Array.from(document.querySelectorAll('input')).map(input => [input.name, input.id,
+      input.getAttribute('placeholder'), input.getAttribute('aria-label')].filter(Boolean).join(' ')).join(' ')
+  })).catch(() => ({ text: '', frames: '', fields: '' }));
+  return hasHumanVerificationText(evidence.text + ' ' + evidence.frames + ' ' + evidence.fields);
+}
+
+async function refreshHumanVerification(session) {
+  if (await isHumanVerificationRequired(session.page)) {
+    session.state = 'needs_human';
+    session.message = 'تأیید انسانی لازم است؛ CAPTCHA یا OTP را مدیر در همین صفحه تکمیل کند.';
+    return;
+  }
+  if (session.state === 'needs_human') {
+    session.state = 'running';
+    session.message = 'صفحه پس از اقدام مدیر دوباره بررسی شد؛ وضعیت حساب را مدیر تأیید کند.';
+  }
+}
+
+function assertSupplierOrigin(session) {
+  const expectedHost = new URL(SUPPLIERS[session.supplier].loginUrl).hostname;
+  const current = new URL(session.page.url());
+  if (current.protocol !== 'https:' || current.hostname !== expectedHost) {
+    throw new Error('صفحه از دامنه HTTPS مجاز همین تأمین‌کننده خارج شده است.');
   }
 }
 
@@ -44,7 +96,7 @@ async function startSupplierSession({ supplier, username, password }) {
     throw new Error('اپراتور مرورگر هنوز روی سرور فعال نشده است.');
   }
   await pruneSessions();
-  if (sessions.size >= MAX_SESSIONS) throw new Error('حداکثر سه نشست هم‌زمان مجاز است.');
+  if (sessions.size >= MAX_SESSIONS) throw new Error('حداکثر ' + MAX_SESSIONS + ' نشست مرورگر هم‌زمان مجاز است.');
   const config = SUPPLIERS[supplier];
   if (!config) throw new Error('تأمین‌کننده ناشناخته است.');
   if (typeof username !== 'string' || !username.trim() ||
@@ -57,18 +109,21 @@ async function startSupplierSession({ supplier, username, password }) {
 
   let browser;
   let session;
+  let userField;
+  let passwordField;
   try {
     browser = await getChromium().launch({ headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
     const context = await browser.newContext();
     const page = await context.newPage();
     const id = require('node:crypto').randomUUID();
     session = { id, supplier, browser, context, page, state: 'running',
-      message: 'در حال باز کردن صفحه ورود تأمین‌کننده.', startedAt: new Date().toISOString() };
+      message: 'در حال باز کردن صفحه ورود تأمین‌کننده.', startedAt: new Date().toISOString(), startedAtMs: Date.now() };
     sessions.set(id, session);
+    expireSessionLater(session);
     await page.goto(config.loginUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
-    const passwordField = page.locator('input[type="password"]').first();
+    passwordField = page.locator('input[type="password"]').first();
     await passwordField.waitFor({ state: 'visible', timeout: 12000 });
-    const userField = page.locator(
+    userField = page.locator(
       'input:not([type="password"]):not([type="hidden"]):not([type="submit"]):not([type="button"])'
     ).filter({ visible: true }).first();
     await userField.fill(username, { timeout: 5000 });
@@ -81,19 +136,30 @@ async function startSupplierSession({ supplier, username, password }) {
     if (await submit.count()) {
       await submit.click({ timeout: 5000 }).catch(() => {});
       await page.waitForTimeout(2500);
+      await passwordField.fill('').catch(() => {});
+      await userField.fill('').catch(() => {});
     }
     session.url = page.url();
     session.title = await page.title().catch(() => '');
-    session.message = 'اطلاعات ورود وارد شد؛ وضعیت ورود و درخواست کد تأیید باید بررسی شود.';
+    if (await isHumanVerificationRequired(page)) {
+      session.state = 'needs_human';
+      session.message = 'تأیید انسانی لازم است؛ CAPTCHA یا OTP را مدیر در همین صفحه تکمیل کند.';
+    } else {
+      session.message = 'درخواست ورود فرستاده شد؛ وضعیت حساب را مدیر بررسی کند.';
+    }
     return safeStatus(session);
   } catch (error) {
     if (!session) { if (browser) await browser.close().catch(() => {}); throw new Error('مرورگر تأمین‌کننده اجرا نشد؛ تنظیمات سرور را بررسی کنید.'); }
+    await passwordField?.fill('').catch(() => {});
+    await userField?.fill('').catch(() => {});
     session.state = 'needs_attention';
     session.url = session.page.url();
     session.title = await session.page.title().catch(() => '');
     session.message = 'ورود خودکار با ساختار فعلی صفحه کامل نشد؛ بررسی انسانی لازم است.';
     return safeStatus(session);
   } finally {
+    await passwordField?.fill('').catch(() => {});
+    await userField?.fill('').catch(() => {});
     // Drop references to credentials immediately; they are not retained.
     username = '';
     password = '';
@@ -101,6 +167,7 @@ async function startSupplierSession({ supplier, username, password }) {
 }
 
 async function getOperatorSession(id) {
+  await pruneSessions();
   const session = sessions.get(id);
   if (!session) return null;
   session.url = session.page.url();
@@ -109,11 +176,11 @@ async function getOperatorSession(id) {
 }
 
 async function inspectOperatorSession(id) {
+  await pruneSessions();
   const session = sessions.get(id);
   if (!session) return null;
-  const url = new URL(session.page.url());
-  const allowedHosts = Object.values(SUPPLIERS).map(item => new URL(item.loginUrl).hostname);
-  if (!allowedHosts.includes(url.hostname)) throw new Error('صفحه از دامنه مجاز تأمین‌کننده خارج شده است.');
+  await refreshHumanVerification(session);
+  assertSupplierOrigin(session);
   const details = await session.page.evaluate(() => ({
     title: document.title,
     text: (document.body?.innerText || '').slice(0, 12000),
@@ -128,11 +195,11 @@ async function inspectOperatorSession(id) {
 }
 
 async function performOperatorAction(id, action) {
+  await pruneSessions();
   const session = sessions.get(id);
   if (!session) throw new Error('نشست اپراتور پیدا نشد.');
+  assertSupplierOrigin(session);
   const url = new URL(session.page.url());
-  const allowedHosts = Object.values(SUPPLIERS).map(item => new URL(item.loginUrl).hostname);
-  if (!allowedHosts.includes(url.hostname)) throw new Error('صفحه از دامنه مجاز تأمین‌کننده خارج شده است.');
   if (!action || typeof action.selector !== 'string' || !action.selector.trim() || action.selector.length > 300)
     throw new Error('انتخابگر صفحه معتبر نیست.');
   const target = session.page.locator(action.selector).first();
@@ -143,13 +210,16 @@ async function performOperatorAction(id, action) {
         .filter(Boolean).join(' ').toLowerCase();
       const href = control.getAttribute('href') || '';
       const formAction = control.form?.getAttribute('action') || '';
-      return { label, href, formAction };
-    }).catch(() => ({ label: '', href: '', formAction: '' }));
-    if (/(رزرو|خرید|پرداخت|صدور|کنسل|لغو|book|pay|purchase|issue|cancel|ticket)/i.test(safety.label))
-      throw new Error('کلیک روی دکمه‌های رزرو، خرید، پرداخت، صدور یا لغو توسط اپراتور مسدود است.');
+      return { label, href, formAction, name: control.getAttribute('name') || '', id: control.id || '',
+        type: (control.getAttribute('type') || '').toLowerCase() };
+    }).catch(() => ({ label: '', href: '', formAction: '', name: '', id: '' }));
+    if (isTransactionAction([safety.label, safety.href, safety.formAction, safety.name, safety.id].join(' ')))
+      throw new Error('رزرو، خرید، پرداخت، صدور، استرداد و لغو از اپراتور مرورگر مجاز نیستند.');
+    if (!isSafeClickLabel(safety.label))
+      throw new Error('کلیک فقط برای ورود، جست‌وجو یا تکمیل تأیید انسانی مجاز است.');
     for (const destination of [safety.href, safety.formAction].filter(Boolean)) {
       const resolved = new URL(destination, url.origin);
-      if (resolved.hostname !== url.hostname)
+      if (resolved.protocol !== 'https:' || resolved.hostname !== url.hostname)
         throw new Error('ارسال فرم یا انتقال به دامنه دیگر مجاز نیست.');
     }
     await target.click({ timeout: 8000 });
@@ -158,17 +228,22 @@ async function performOperatorAction(id, action) {
       throw new Error('مقدار ورودی نامعتبر است.');
     await target.fill(action.value, { timeout: 8000 });
   } else if (action.type === 'press') {
-    if (!['Enter','Tab','Escape','ArrowDown','ArrowUp'].includes(action.value))
+    if (!['Tab','Escape','ArrowDown','ArrowUp'].includes(action.value))
       throw new Error('کلید مجاز نیست.');
     await target.press(action.value, { timeout: 8000 });
   } else {
     throw new Error('نوع عملیات پشتیبانی نمی‌شود.');
   }
   await session.page.waitForTimeout(700);
+  await refreshHumanVerification(session);
+  session.url = session.page.url();
+  session.title = await session.page.title().catch(() => '');
+  assertSupplierOrigin(session);
   return safeStatus(session);
 }
 
 async function stopOperatorSession(id) {
+  await pruneSessions();
   const session = sessions.get(id);
   if (!session) return false;
   sessions.delete(id);
@@ -177,4 +252,5 @@ async function stopOperatorSession(id) {
   return true;
 }
 
-module.exports = { SUPPLIERS, startSupplierSession, getOperatorSession, inspectOperatorSession, performOperatorAction, stopOperatorSession };
+module.exports = { SUPPLIERS, hasHumanVerificationText, isTransactionAction, isSafeClickLabel,
+  startSupplierSession, getOperatorSession, inspectOperatorSession, performOperatorAction, stopOperatorSession };
