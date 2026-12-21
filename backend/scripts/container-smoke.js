@@ -120,7 +120,7 @@ async function main() {
     assert.equal(await page.locator('#op-shot').isVisible(), false, 'mocked inspection needs no supplier screenshot');
 
     await page.locator('#op-stop').click();
-    await page.waitForFunction(() => document.querySelector('#op-stop').disabled === true);
+    await page.waitForFunction(() => document.querySelector('#op-start').disabled === false);
     assert.equal(stopRequests, 1);
     assert.equal(stopPath, '/api/admin/operator/stop', 'stop request does not depend on an in-memory session id');
     assert.equal(await page.locator('#op-start').isEnabled(), true);
