@@ -33,6 +33,7 @@
     .auth-state{font-size:12px;color:#d9e8f4}
     .logout{width:auto;margin:0;padding:8px 12px;background:#fff;color:#102a43;border:1px solid #7891a8}
     .logout[hidden]{display:none}
+    #dashboard-preview[hidden]{display:none}
     @media(max-width:480px){.auth-tools{justify-content:flex-start}}
   </style>
 </head>
@@ -56,7 +57,7 @@
           <div class="msg" id="login-msg" role="status">رمز عبور فقط به بک‌اند ارسال می‌شود و در این صفحه ذخیره نمی‌شود.</div>
         </form>
       </section>
-      <section class="card">
+      <section class="card" id="dashboard-preview" hidden>
         <div class="preview-head"><h2>نمای کلی مدیریت</h2><span class="demo">پیش‌نمایش آزمایشی</span></div>
         <div class="stats">
           <div class="stat"><small>فروش امروز</small><strong>—</strong></div>
@@ -88,6 +89,7 @@
       authState.textContent = 'وارد نشده‌اید';
       logoutButton.hidden = true;
       form.hidden = false;
+      document.getElementById('dashboard-preview').hidden = true;
       if (text) message.textContent = text;
     }
 
@@ -96,6 +98,7 @@
       authState.textContent = 'وارد شده: ' + username;
       logoutButton.hidden = false;
       form.hidden = true;
+      document.getElementById('dashboard-preview').hidden = false;
     }
 
     async function checkSession() {
