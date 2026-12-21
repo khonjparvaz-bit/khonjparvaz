@@ -29,15 +29,20 @@
     footer{text-align:center;color:#8795a5;font-size:11px;padding:28px}
     @media(max-width:850px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}}
     @media(max-width:480px){.stats,.sections{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}}
+      .auth-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .auth-state{font-size:12px;color:#d9e8f4}
+    .logout{width:auto;margin:0;padding:8px 12px;background:#fff;color:#102a43;border:1px solid #7891a8}
+    .logout[hidden]{display:none}
+    @media(max-width:480px){.auth-tools{justify-content:flex-start}}
   </style>
 </head>
 <body>
   <header class="top">
     <div><div class="brand">خنج پرواز | پنل مدیریت</div><div class="sub">مدیریت فروش و خدمات آژانس هواپیمایی</div></div>
-    <div class="tag">نسخه در حال توسعه</div>
+    <div class="auth-tools"><span class="auth-state" id="auth-state" role="status">بررسی نشست…</span><button class="logout" id="logout" type="button" hidden>خروج از حساب</button><span class="tag">نسخه در حال توسعه</span></div>
   </header>
   <main>
-    <div class="notice"><b>وضعیت فعلی:</b> ورود مدیر به API بک‌اند متصل شده است، اما برای کارکردن باید بک‌اند روی سرور امن راه‌اندازی و از همان دامنه یا از طریق reverse proxy در دسترس باشد. آمار داشبورد هنوز نمونه نمایشی است.</div>
+    <div class="notice"><b>وضعیت فعلی:</b> ورود مدیر از API بک‌اند استفاده می‌کند. آمار داشبورد هنوز نمونه نمایشی است و داده واقعی فروش نیست.</div>
     <div class="layout">
       <section class="card">
         <h1>ورود مدیر</h1>
@@ -74,6 +79,49 @@
     const form = document.getElementById('login');
     const button = document.getElementById('submit');
     const message = document.getElementById('login-msg');
+    const authState = document.getElementById('auth-state');
+    const logoutButton = document.getElementById('logout');
+    let wasAuthenticated = false;
+
+    function showSignedOut(text) {
+      wasAuthenticated = false;
+      authState.textContent = 'وارد نشده‌اید';
+      logoutButton.hidden = true;
+      form.hidden = false;
+      if (text) message.textContent = text;
+    }
+
+    function showSignedIn(username) {
+      wasAuthenticated = true;
+      authState.textContent = 'وارد شده: ' + username;
+      logoutButton.hidden = false;
+      form.hidden = true;
+    }
+
+    async function checkSession() {
+      try {
+        const response = await fetch(API_BASE + '/api/admin/me', {
+          method: 'GET',
+          credentials: 'include',
+          cache: 'no-store'
+        });
+        const data = await response.json().catch(() => ({}));
+        if (response.ok && data.authenticated === true && data.username === 'khonjparvaz') {
+          showSignedIn(data.username);
+          return true;
+        }
+        if (wasAuthenticated) {
+          showSignedOut('نشست شما منقضی شده است؛ دوباره وارد شوید.');
+        } else {
+          authState.textContent = 'وارد نشده‌اید';
+        }
+        return false;
+      } catch {
+        if (!wasAuthenticated) authState.textContent = 'سرور ورود در دسترس نیست';
+        return false;
+      }
+    }
+
     form.addEventListener('submit', async function(event) {
       event.preventDefault();
       button.disabled = true;
@@ -88,17 +136,40 @@
             password: document.getElementById('password').value
           })
         });
-        const data = await response.json();
+        const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || 'ورود انجام نشد.');
-        message.textContent = 'ورود مدیر تأیید شد. اتصال صفحات داخلی پنل هنوز در حال توسعه است.';
-        form.reset();
-        document.getElementById('username').value = 'khonjparvaz';
+        document.getElementById('password').value = '';
+        showSignedIn(data.username || 'khonjparvaz');
+        message.textContent = 'نشست ورود ایجاد شد. برای پایان امن آن از دکمه خروج استفاده کنید.';
       } catch (error) {
         message.textContent = error.message || 'ارتباط با سرور برقرار نشد.';
       } finally {
         button.disabled = false;
       }
     });
+
+    logoutButton.addEventListener('click', async function() {
+      logoutButton.disabled = true;
+      try {
+        const response = await fetch(API_BASE + '/api/admin/logout', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'content-type': 'application/json' },
+          body: '{}'
+        });
+        if (!response.ok) throw new Error('خروج کامل نشد. دوباره تلاش کنید.');
+        document.getElementById('password').value = '';
+        showSignedOut('از حساب خارج شدید.');
+      } catch (error) {
+        message.textContent = error.message || 'ارتباط با سرور برقرار نشد.';
+      } finally {
+        logoutButton.disabled = false;
+      }
+    });
+
+    checkSession();
+    window.setInterval(checkSession, 60000);
+    window.addEventListener('focus', checkSession);
   </script>
 </body>
 </html>
