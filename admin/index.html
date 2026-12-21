@@ -89,6 +89,7 @@
             <label>نام کاربری<input id="op-username" autocomplete="off"></label>
             <label>رمز عبور<input id="op-password" type="password" autocomplete="new-password"></label>
           </div>
+          <button id="op-check" class="secondary" type="button">آزمایش ارتباط با سرور (بدون ورود به تأمین‌کننده)</button>
           <button id="op-start" type="button">شروع نشست مرورگر</button>
           <button id="op-inspect" class="secondary" type="button" disabled>به‌روزرسانی تصویر و وضعیت</button>
           <button id="op-stop" class="danger" type="button" disabled>بستن نشست</button>
@@ -209,6 +210,23 @@
       if (!response.ok) throw new Error(data.error || 'درخواست اپراتور ناموفق بود.');
       return data;
     }
+    document.getElementById('op-check').addEventListener('click', async () => {
+      const checkButton = document.getElementById('op-check');
+      checkButton.disabled = true;
+      opMessage.textContent = 'در حال آزمایش ارتباط امن با سرور…';
+      try {
+        const data = await operatorRequest('/api/admin/operator/check', {
+          method: 'POST',
+          headers: {'content-type':'application/json'},
+          body: '{}'
+        });
+        opMessage.textContent = data.message || 'ارتباط با سرور برقرار است.';
+      } catch (error) {
+        opMessage.textContent = 'آزمایش ارتباط ناموفق بود: ' + (error.message || 'خطای ارتباط');
+      } finally {
+        checkButton.disabled = false;
+      }
+    });
     function renderOperator(data) {
       operatorSessionId = data.id || operatorSessionId;
       opMessage.textContent = data.message || ('وضعیت: ' + data.state);
