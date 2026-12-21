@@ -10,3 +10,31 @@ test('only approved supplier origins are configured', () => {
     assert.equal(new URL(supplier.loginUrl).protocol, 'https:');
   }
 });
+
+test('browser operator stays disabled unless explicitly enabled', async () => {
+  const previous = process.env.OPERATOR_BROWSER_ENABLED;
+  delete process.env.OPERATOR_BROWSER_ENABLED;
+  try {
+    await assert.rejects(
+      require('../src/operator-agent').startSupplierSession({ supplier: 'parto', username: 'test', password: 'test' }),
+      /هنوز روی سرور فعال نشده/
+    );
+  } finally {
+    if (previous === undefined) delete process.env.OPERATOR_BROWSER_ENABLED;
+    else process.env.OPERATOR_BROWSER_ENABLED = previous;
+  }
+});
+
+test('unknown supplier is rejected before browser launch', async () => {
+  const previous = process.env.OPERATOR_BROWSER_ENABLED;
+  process.env.OPERATOR_BROWSER_ENABLED = 'true';
+  try {
+    await assert.rejects(
+      require('../src/operator-agent').startSupplierSession({ supplier: 'unknown', username: 'test', password: 'test' }),
+      /تأمین‌کننده ناشناخته/
+    );
+  } finally {
+    if (previous === undefined) delete process.env.OPERATOR_BROWSER_ENABLED;
+    else process.env.OPERATOR_BROWSER_ENABLED = previous;
+  }
+});
