@@ -44,6 +44,14 @@ test('operator start requests are traceable without recording supplier credentia
   });
   assert.equal(login.status, 200);
   const cookie = (login.headers.get('set-cookie') || '').split(';')[0];
+
+  const connectivity = await fetch(base + '/api/admin/operator/check', {
+    method: 'POST',
+    headers: { cookie, 'content-type': 'application/json' },
+    body: '{}'
+  });
+  assert.equal(connectivity.status, 200);
+  assert.equal((await connectivity.json()).ok, true, 'safe connectivity probe responds without starting a supplier session');
   const requestId = 'operator-start-test-1';
   const supplierUsername = 'fake-test-supplier-user';
   const supplierPassword = 'fake-test-supplier-password';
