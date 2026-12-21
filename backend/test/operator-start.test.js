@@ -52,6 +52,28 @@ test('operator start requests are traceable without recording supplier credentia
   });
   assert.equal(connectivity.status, 200);
   assert.equal((await connectivity.json()).ok, true, 'safe connectivity probe responds without starting a supplier session');
+  const emptyStatusResponse = await fetch(base + '/api/admin/operator/active', {
+    headers: { cookie }
+  });
+  assert.equal(emptyStatusResponse.status, 200);
+  const emptyStatus = await emptyStatusResponse.json();
+  assert.equal(emptyStatus.active, false, 'server reports idle after a fresh page load');
+
+  const emptyInspect = await fetch(base + '/api/admin/operator/active/inspect', {
+    headers: { cookie }
+  });
+  assert.equal(emptyInspect.status, 404, 'inspection reports that no active session exists');
+
+  const emptyStop = await fetch(base + '/api/admin/operator/stop', {
+    method: 'POST',
+    headers: { cookie, 'content-type': 'application/json' },
+    body: '{}'
+  });
+  assert.equal(emptyStop.status, 200);
+  const emptyStopData = await emptyStop.json();
+  assert.equal(emptyStopData.stopped, false);
+  assert.equal(emptyStopData.active, false);
+
   const requestId = 'operator-start-test-1';
   const supplierUsername = 'fake-test-supplier-user';
   const supplierPassword = 'fake-test-supplier-password';
@@ -79,5 +101,16 @@ test('operator start requests are traceable without recording supplier credentia
   assert.equal(events.at(-1)?.supplier, 'alibaba');
   assert.equal(output.includes(supplierUsername), false);
   assert.equal(output.includes(supplierPassword), false);
+
+  const statusAfterFailedStart = await fetch(base + '/api/admin/operator/active', {
+    headers: { cookie }
+  });
+  assert.equal((await statusAfterFailedStart.json()).active, false);
+  const stopAfterFailedStart = await fetch(base + '/api/admin/operator/stop', {
+    method: 'POST',
+    headers: { cookie, 'content-type': 'application/json' },
+    body: '{}'
+  });
+  assert.equal((await stopAfterFailedStart.json()).message, 'نشست فعالی وجود ندارد.');
 });
 
