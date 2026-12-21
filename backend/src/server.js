@@ -7,6 +7,7 @@ const crypto = require('node:crypto');
 const { demoAdapter } = require('./adapters/demo');
 const { searchAcrossSuppliers } = require('./search');
 const { verifyPassword, rateLimitKey, createSession, getSession, destroySession, parseCookies } = require('./admin-auth');
+const { startSupplierSession, getOperatorSession, stopOperatorSession } = require('./operator-agent');
 
 const PORT = Number(process.env.PORT || 8787);
 const MAX_BODY_BYTES = 16 * 1024;
@@ -65,7 +66,7 @@ async function serveStatic(req, res, pathname) {
   const relative = decoded === '/' ? 'index.html'
     : decoded === '/admin' || decoded === '/admin/' ? 'admin/index.html'
     : decoded === '/admin/setup' || decoded === '/admin/setup/' ? 'admin/setup.html'
-    : decoded.replace(/^\/+/, '');
+    : decoded.replace(/^\\/+/, '');
   const first = relative.split('/')[0];
   if (['backend', 'docs', 'node_modules', '.github'].includes(first)) return send(res, 404, { error: 'Not found' });
   const filePath = path.resolve(STATIC_ROOT, relative);
@@ -141,6 +142,31 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, { ok: true }, { 'set-cookie': cookieHeader('', true) });
   }
 
+  if (req.method === 'POST' && pathName === '/api/admin/operator/start') {
+    try {
+      const body = await readJson(req);
+      const result = await startSupplierSession({
+        supplier: body.supplier,
+        username: body.username,
+        password: body.password
+      });
+      return send(res, 200, result);
+    } catch (error) {
+      return send(res, 400, { error: error.message || 'اپراتور نتوانست نشست مرورگر را شروع کند.' });
+    }
+  }
+
+  const operatorStatus = pathName.match(/^\\/api\\/admin\\/operator\\/([a-f0-9-]+)$/i);
+  if (req.method === 'GET' && operatorStatus) {
+    const result = await getOperatorSession(operatorStatus[1]);
+    return result ? send(res, 200, result) : send(res, 404, { error: 'نشست اپراتور پیدا نشد.' });
+  }
+  const operatorStop = pathName.match(/^\\/api\\/admin\\/operator\\/([a-f0-9-]+)\\/stop$/i);
+  if (req.method === 'POST' && operatorStop) {
+    const stopped = await stopOperatorSession(operatorStop[1]);
+    return send(res, stopped ? 200 : 404, { stopped });
+  }
+
   if (req.method === 'POST' && pathName === '/api/flights/search') {
     try {
       const body = await readJson(req);
@@ -156,4 +182,4 @@ const server = http.createServer(async (req, res) => {
   return send(res, 404, { error: 'Not found' });
 });
 
-server.listen(PORT, '0.0.0.0', () => process.stdout.write('Khonj Parvaz app listening on ' + PORT + '\n'));
+server.listen(PORT, '0.0.0.0', () => process.stdout.write('Khonj Parvaz app listening on ' + PORT + '\\n'));
