@@ -39,6 +39,12 @@ test('admin API login, protected routes, session and logout work together', asyn
   }
   assert.equal(ready, true, 'server should start');
 
+  const loginPage = await fetch(base + '/admin');
+  assert.equal(loginPage.status, 200);
+  const servedAdminHtml = await loginPage.text();
+  assert.match(servedAdminHtml, /<form id="login">/);
+  assert.match(servedAdminHtml, /id="dashboard-preview" hidden/);
+
   const adminPage = fs.readFileSync(path.join(__dirname, '../../admin/index.html'), 'utf8');
   assert.match(adminPage, /fetch\(API_BASE \+ '\/api\/admin\/login'/);
   assert.match(adminPage, /fetch\(API_BASE \+ '\/api\/admin\/me'/);
