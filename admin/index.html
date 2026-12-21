@@ -236,6 +236,9 @@
       document.getElementById('op-do').disabled = true;
       opMessage.textContent = 'درخواست به سرور ارسال شد؛ در حال باز کردن مرورگر تأمین‌کننده… لطفاً تا یک دقیقه صبر کنید.';
       passwordField.value = '';
+      const requestId = window.crypto && typeof window.crypto.randomUUID === 'function'
+        ? window.crypto.randomUUID()
+        : 'operator-' + Date.now().toString(36);
       try {
         const controller = new AbortController();
         const timeout = window.setTimeout(() => controller.abort(), 65000);
@@ -243,7 +246,7 @@
         try {
           data = await operatorRequest('/api/admin/operator/start', {
             method: 'POST',
-            headers: {'content-type':'application/json'},
+            headers: {'content-type':'application/json','x-kp-operator-request-id':requestId},
             body: JSON.stringify({supplier, username, password}),
             signal: controller.signal
           });
@@ -254,7 +257,9 @@
       } catch (e) {
         opMessage.textContent = e.name === 'AbortError'
           ? 'پاسخ سرور بیش از ۶۵ ثانیه طول کشید. صفحه را یک‌بار تازه‌سازی کنید و گزارش را بررسی می‌کنیم.'
-          : 'شروع نشست ناموفق بود: ' + (e.message || 'خطای ارتباط با سرور');
+          : e.message === 'Failed to fetch'
+            ? 'ارتباط با سرور برقرار نشد؛ ممکن است درخواست به سرور رسیده باشد. قبل از تلاش دوباره، گزارش اپراتور را بررسی کنید. شناسه پیگیری: ' + requestId
+            : 'شروع نشست ناموفق بود: ' + (e.message || 'خطای ارتباط با سرور');
       } finally {
         passwordField.value = '';
         btn.disabled = false;
