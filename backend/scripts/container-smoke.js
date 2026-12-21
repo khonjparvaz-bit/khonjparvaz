@@ -88,7 +88,7 @@ async function main() {
     await page.goto(base + '/admin', { waitUntil: 'domcontentloaded', timeout: 15000 });
     await page.locator('#op-start').waitFor({ state: 'visible', timeout: 5000 });
     assert.match(await page.title(), /خنج پرواز/);
-    await page.waitForFunction(() => document.querySelector('#op-start').isEnabled());
+    await page.waitForFunction(() => document.querySelector('#op-start').disabled === false);
 
     await page.locator('#op-username').fill('fake-test-user');
     await page.locator('#op-password').fill('fake-test-password');
