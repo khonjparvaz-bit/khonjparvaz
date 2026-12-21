@@ -28,17 +28,17 @@ function rateLimitKey(ip) {
   return { allowed: entry.count <= 8, retryAfter: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)) };
 }
 
-function createSession(username) {
+function createSession(username, now = Date.now()) {
   const token = crypto.randomBytes(32).toString('base64url');
-  sessions.set(token, { username, expiresAt: Date.now() + SESSION_TTL_MS });
+  sessions.set(token, { username, expiresAt: now + SESSION_TTL_MS });
   return token;
 }
 
-function getSession(token) {
+function getSession(token, now = Date.now()) {
   if (!token) return null;
   const session = sessions.get(token);
   if (!session) return null;
-  if (Date.now() > session.expiresAt) {
+  if (now >= session.expiresAt) {
     sessions.delete(token);
     return null;
   }
@@ -52,7 +52,15 @@ function destroySession(token) {
 function parseCookies(header = '') {
   return Object.fromEntries(header.split(';').map(part => part.trim()).filter(Boolean).map(part => {
     const index = part.indexOf('=');
-    return index < 0 ? [part, ''] : [part.slice(0, index), decodeURIComponent(part.slice(index + 1))];
+    if (index < 0) return [part, ''];
+    const name = part.slice(0, index);
+    let value = '';
+    try {
+      value = decodeURIComponent(part.slice(index + 1));
+    } catch {
+      // Ignore malformed cookie values instead of failing the request handler.
+    }
+    return [name, value];
   }));
 }
 
