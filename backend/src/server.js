@@ -99,6 +99,14 @@ async function serveStatic(req, res, pathname) {
 const server = http.createServer(async (req, res) => {
   const pathName = (req.url || '').split('?')[0];
 
+  const publicAdminRoute =
+    (req.method === 'POST' && pathName === '/api/admin/login') ||
+    (req.method === 'GET' && pathName === '/api/admin/me') ||
+    (req.method === 'POST' && pathName === '/api/admin/logout');
+  if (pathName.startsWith('/api/admin/') && !publicAdminRoute && !currentAdmin(req).user) {
+    return send(res, 401, { error: 'Authentication required.' });
+  }
+
   if (req.method === 'GET' && pathName === '/health') {
     return send(res, 200, { ok: true, service: 'khonjparvaz-backend' });
   }
