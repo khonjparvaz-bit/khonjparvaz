@@ -61,11 +61,11 @@ function currentAdmin(req) {
 async function serveStatic(req, res, pathname) {
   let decoded;
   try { decoded = decodeURIComponent(pathname); } catch { return send(res, 400, { error: 'Bad path' }); }
-  if (decoded.includes('\\\\') || decoded.split('/').some(part => part.startsWith('.'))) return send(res, 404, { error: 'Not found' });
+  if (decoded.includes('\\') || decoded.split('/').some(part => part.startsWith('.'))) return send(res, 404, { error: 'Not found' });
   const relative = decoded === '/' ? 'index.html'
     : decoded === '/admin' || decoded === '/admin/' ? 'admin/index.html'
     : decoded === '/admin/setup' || decoded === '/admin/setup/' ? 'admin/setup.html'
-    : decoded.replace(/^\\/+/, '');
+    : decoded.replace(/^\/+/, '');
   const first = relative.split('/')[0];
   if (['backend', 'docs', 'node_modules', '.github'].includes(first)) return send(res, 404, { error: 'Not found' });
   const filePath = path.resolve(STATIC_ROOT, relative);
@@ -156,4 +156,4 @@ const server = http.createServer(async (req, res) => {
   return send(res, 404, { error: 'Not found' });
 });
 
-server.listen(PORT, '0.0.0.0', () => process.stdout.write('Khonj Parvaz app listening on ' + PORT + '\\n'));
+server.listen(PORT, '0.0.0.0', () => process.stdout.write('Khonj Parvaz app listening on ' + PORT + '\n'));
