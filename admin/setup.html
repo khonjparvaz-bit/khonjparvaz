@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102a43">
+  <title>راه‌اندازی مدیر | خنج پرواز</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#172b4d;font-family:Tahoma,Arial,sans-serif}
+    header{background:#102a43;color:#fff;padding:22px max(20px,calc((100% - 760px)/2));font-size:20px;font-weight:bold}
+    main{max-width:760px;margin:32px auto;padding:0 16px}.card{background:#fff;border:1px solid #e4eaf1;border-radius:16px;padding:24px;box-shadow:0 5px 20px #17324d0a}
+    h1{font-size:21px;margin:0 0 12px}.note{font-size:13px;line-height:2;color:#596b7d;background:#eef6fa;border-radius:10px;padding:12px}
+    label{display:block;font-size:13px;margin:18px 0 8px}input,textarea,button{font:inherit;width:100%;padding:13px;border:1px solid #d5dee8;border-radius:9px}
+    button{border:0;background:#087e8b;color:#fff;font-weight:bold;margin-top:18px;cursor:pointer}button:disabled{opacity:.55}
+    #result{display:none;margin-top:20px}#hash{direction:ltr;text-align:left;overflow-wrap:anywhere;min-height:110px}
+    .danger{color:#8a4c10;font-size:12px;line-height:1.9;margin-top:12px}a{color:#087e8b}
+    .status{font-size:13px;line-height:1.9;margin-top:14px}
+  </style>
+</head>
+<body>
+  <header>خنج پرواز | راه‌اندازی امن مدیر</header>
+  <main><section class="card">
+    <h1>ساخت رمز مدیر</h1>
+    <p class="note">این صفحه فقط وقتی فعال است که هنوز رمز مدیر در تنظیمات سرور ثبت نشده باشد. کد راه‌اندازی را فقط از تنظیمات محرمانه Render دریافت کن. رمز عبور حداقل ۱۴ نویسه است و در این سایت ذخیره یا نمایش داده نمی‌شود؛ فقط هش آن برای ثبت در تنظیمات سرور ساخته می‌شود.</p>
+    <form id="setup">
+      <label for="token">کد راه‌اندازی سرور</label>
+      <input id="token" type="password" autocomplete="off" required>
+      <label for="password">رمز جدید مدیر</label>
+      <input id="password" type="password" minlength="14" maxlength="256" autocomplete="new-password" required>
+      <label for="confirmation">تکرار رمز جدید</label>
+      <input id="confirmation" type="password" minlength="14" maxlength="256" autocomplete="new-password" required>
+      <button id="submit" type="submit">ساخت رمز امن</button>
+    </form>
+    <div class="status" id="status" role="status"></div>
+    <section id="result">
+      <label for="hash">هش رمز مدیر — این مقدار را کپی و در Render ثبت کن</label>
+      <textarea id="hash" readonly></textarea>
+      <button id="copy" type="button">کپی هش</button>
+      <p class="danger">مهم: در Render → Environment متغیر ADMIN_PASSWORD_HASH را با مقدار بالا اضافه کن و ADMIN_SETUP_TOKEN را پس از ثبت موفق حذف کن. سپس Deploy را انجام بده. این هش را در چت، GitHub یا فایل کد قرار نده.</p>
+      <p><a href="/admin">بازگشت به صفحه ورود مدیر</a></p>
+    </section>
+  </section></main>
+<script>
+  const form=document.getElementById('setup'), button=document.getElementById('submit');
+  const status=document.getElementById('status'), result=document.getElementById('result');
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();button.disabled=true;status.textContent='در حال ساخت هش امن…';
+    result.style.display='none';
+    try{
+      const response=await fetch('/api/admin/setup',{method:'POST',headers:{'content-type':'application/json'},cache:'no-store',
+        body:JSON.stringify({setupToken:document.getElementById('token').value,password:document.getElementById('password').value,confirmation:document.getElementById('confirmation').value})});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(data.error||'راه‌اندازی انجام نشد.');
+      document.getElementById('hash').value='scrypt$'+data.passwordHash.split('$').slice(1).join('$');
+      document.getElementById('password').value='';document.getElementById('confirmation').value='';
+      document.getElementById('token').value='';result.style.display='block';
+      status.textContent='هش ساخته شد. مرحله ثبت آن در تنظیمات Render باقی مانده است.';
+    }catch(error){status.textContent=error.message||'ارتباط با سرور برقرار نشد.';}
+    finally{button.disabled=false;}
+  });
+  document.getElementById('copy').addEventListener('click',async()=>{
+    const field=document.getElementById('hash');field.select();
+    try{await navigator.clipboard.writeText(field.value);status.textContent='هش کپی شد؛ آن را فقط در Render ثبت کن.';}
+    catch{status.textContent='هش انتخاب شده است؛ Ctrl+C را بزن و فقط در Render وارد کن.';}
+  });
+</script>
+</body></html>
