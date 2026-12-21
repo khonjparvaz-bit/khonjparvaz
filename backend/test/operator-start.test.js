@@ -62,7 +62,7 @@ test('operator start requests are traceable without recording supplier credentia
   for (let attempt = 0; attempt < 50 && !output.includes(requestId); attempt++)
     await new Promise(resolve => setTimeout(resolve, 10));
 
-  const events = output.split('\\n').flatMap(line => {
+  const events = output.split('\n').flatMap(line => {
     try { return [JSON.parse(line)]; } catch { return []; }
   }).filter(item => item.event === 'operator_start' && item.requestId === requestId);
   assert.equal(events[0]?.phase, 'received');
