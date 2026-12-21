@@ -95,6 +95,51 @@ async function getOperatorSession(id) {
   return safeStatus(session);
 }
 
+async function inspectOperatorSession(id) {
+  const session = sessions.get(id);
+  if (!session) return null;
+  const url = new URL(session.page.url());
+  const allowedHosts = Object.values(SUPPLIERS).map(item => new URL(item.loginUrl).hostname);
+  if (!allowedHosts.includes(url.hostname)) throw new Error('صفحه از دامنه مجاز تأمین‌کننده خارج شده است.');
+  const details = await session.page.evaluate(() => ({
+    title: document.title,
+    text: (document.body?.innerText || '').slice(0, 12000),
+    inputs: Array.from(document.querySelectorAll('input,select,textarea')).slice(0, 40).map((el, index) => ({
+      index, tag: el.tagName.toLowerCase(), type: el.type || '',
+      name: el.name || '', id: el.id || '', placeholder: el.getAttribute('placeholder') || '',
+      label: el.labels?.[0]?.innerText || ''
+    }))
+  })).catch(() => ({ title: '', text: '', inputs: [] }));
+  const screenshot = await session.page.screenshot({ type: 'jpeg', quality: 55, fullPage: false }).catch(() => null);
+  return { ...safeStatus(session), ...details, screenshot: screenshot ? screenshot.toString('base64') : null };
+}
+
+async function performOperatorAction(id, action) {
+  const session = sessions.get(id);
+  if (!session) throw new Error('نشست اپراتور پیدا نشد.');
+  const url = new URL(session.page.url());
+  const allowedHosts = Object.values(SUPPLIERS).map(item => new URL(item.loginUrl).hostname);
+  if (!allowedHosts.includes(url.hostname)) throw new Error('صفحه از دامنه مجاز تأمین‌کننده خارج شده است.');
+  if (!action || typeof action.selector !== 'string' || !action.selector.trim() || action.selector.length > 300)
+    throw new Error('انتخابگر صفحه معتبر نیست.');
+  const target = session.page.locator(action.selector).first();
+  if (action.type === 'click') {
+    await target.click({ timeout: 8000 });
+  } else if (action.type === 'fill') {
+    if (typeof action.value !== 'string' || action.value.length > 500)
+      throw new Error('مقدار ورودی نامعتبر است.');
+    await target.fill(action.value, { timeout: 8000 });
+  } else if (action.type === 'press') {
+    if (!['Enter','Tab','Escape','ArrowDown','ArrowUp'].includes(action.value))
+      throw new Error('کلید مجاز نیست.');
+    await target.press(action.value, { timeout: 8000 });
+  } else {
+    throw new Error('نوع عملیات پشتیبانی نمی‌شود.');
+  }
+  await session.page.waitForTimeout(700);
+  return safeStatus(session);
+}
+
 async function stopOperatorSession(id) {
   const session = sessions.get(id);
   if (!session) return false;
@@ -104,4 +149,4 @@ async function stopOperatorSession(id) {
   return true;
 }
 
-module.exports = { SUPPLIERS, startSupplierSession, getOperatorSession, stopOperatorSession };
+module.exports = { SUPPLIERS, startSupplierSession, getOperatorSession, inspectOperatorSession, performOperatorAction, stopOperatorSession };
