@@ -66,7 +66,7 @@ async function serveStatic(req, res, pathname) {
   const relative = decoded === '/' ? 'index.html'
     : decoded === '/admin' || decoded === '/admin/' ? 'admin/index.html'
     : decoded === '/admin/setup' || decoded === '/admin/setup/' ? 'admin/setup.html'
-    : decoded.replace(/^\\/+/, '');
+    : decoded.replace(/^\/+/, '');
   const first = relative.split('/')[0];
   if (['backend', 'docs', 'node_modules', '.github'].includes(first)) return send(res, 404, { error: 'Not found' });
   const filePath = path.resolve(STATIC_ROOT, relative);
@@ -156,12 +156,12 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  const operatorStatus = pathName.match(/^\\/api\\/admin\\/operator\\/([a-f0-9-]+)$/i);
+  const operatorStatus = pathName.match(/^\/api\/admin\/operator\/([a-f0-9-]+)$/i);
   if (req.method === 'GET' && operatorStatus) {
     const result = await getOperatorSession(operatorStatus[1]);
     return result ? send(res, 200, result) : send(res, 404, { error: 'نشست اپراتور پیدا نشد.' });
   }
-  const operatorStop = pathName.match(/^\\/api\\/admin\\/operator\\/([a-f0-9-]+)\\/stop$/i);
+  const operatorStop = pathName.match(/^\/api\/admin\/operator\/([a-f0-9-]+)\/stop$/i);
   if (req.method === 'POST' && operatorStop) {
     const stopped = await stopOperatorSession(operatorStop[1]);
     return send(res, stopped ? 200 : 404, { stopped });
@@ -182,4 +182,4 @@ const server = http.createServer(async (req, res) => {
   return send(res, 404, { error: 'Not found' });
 });
 
-server.listen(PORT, '0.0.0.0', () => process.stdout.write('Khonj Parvaz app listening on ' + PORT + '\\n'));
+server.listen(PORT, '0.0.0.0', () => process.stdout.write('Khonj Parvaz app listening on ' + PORT + '\n'));
