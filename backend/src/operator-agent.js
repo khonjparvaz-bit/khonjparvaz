@@ -2,7 +2,7 @@
 
 // Browser operator foundation. Credentials are used only in-memory and are
 // never written to logs, files, browser storage, or a database.
-const { chromium } = require('playwright');
+function getChromium() { return require('playwright').chromium; }
 
 const SUPPLIERS = Object.freeze({
   alibaba: { name: 'Alibaba Seller', loginUrl: 'https://seller.alibaba.ir/' },
@@ -58,7 +58,7 @@ async function startSupplierSession({ supplier, username, password }) {
   let browser;
   let session;
   try {
-    browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+    browser = await getChromium().launch({ headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
     const context = await browser.newContext();
     const page = await context.newPage();
     const id = require('node:crypto').randomUUID();
