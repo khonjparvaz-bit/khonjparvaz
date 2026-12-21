@@ -201,6 +201,29 @@
       }
     });
 
+    // Supplier usernames are remembered only in this browser on this device.
+    // Passwords are deliberately never stored.
+    const supplierUsernamesKey = 'khonjparvaz.supplier-usernames.v1';
+    const supplierSelect = document.getElementById('op-supplier');
+    const supplierUsernameInput = document.getElementById('op-username');
+    function readSupplierUsernames() {
+      try { return JSON.parse(localStorage.getItem(supplierUsernamesKey) || '{}') || {}; }
+      catch { return {}; }
+    }
+    function rememberSupplierUsername() {
+      const username = supplierUsernameInput.value.trim();
+      if (!username) return;
+      const saved = readSupplierUsernames();
+      saved[supplierSelect.value] = username;
+      localStorage.setItem(supplierUsernamesKey, JSON.stringify(saved));
+    }
+    function restoreSupplierUsername() {
+      supplierUsernameInput.value = readSupplierUsernames()[supplierSelect.value] || '';
+    }
+    supplierSelect.addEventListener('change', restoreSupplierUsername);
+    supplierUsernameInput.addEventListener('change', rememberSupplierUsername);
+    restoreSupplierUsername();
+
     let operatorSessionId = null;
     const opMessage = document.getElementById('op-message');
     async function operatorRequest(path, options = {}) {
@@ -222,8 +245,9 @@
     }
     document.getElementById('op-start').addEventListener('click', async () => {
       const btn = document.getElementById('op-start'); btn.disabled = true;
-      const username = document.getElementById('op-username').value;
+      const username = document.getElementById('op-username').value.trim();
       const password = document.getElementById('op-password').value;
+      rememberSupplierUsername();
       document.getElementById('op-password').value = '';
       try {
         const data = await operatorRequest('/api/admin/operator/start', { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({supplier:document.getElementById('op-supplier').value,username,password}) });
