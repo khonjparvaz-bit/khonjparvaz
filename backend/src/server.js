@@ -83,15 +83,30 @@ async function serveStatic(req, res, pathname) {
   } catch { return send(res, 404, { error: 'Not found' }); }
 }
 
+function writeOperatorStartLog({ requestId, phase, status, startedAt, supplier }) {
+  const record = { event: 'operator_start', requestId, phase, durationMs: Date.now() - startedAt };
+  if (Number.isInteger(status)) record.status = status;
+  if (supplier) record.supplier = supplier;
+  process.stdout.write(JSON.stringify(record) + '\n');
+}
+
 const server = http.createServer(async (req, res) => {
   const pathName = (req.url || '').split('?')[0];
+  const isOperatorStartRequest = req.method === 'POST' && pathName === '/api/admin/operator/start';
+  const suppliedRequestId = req.headers['x-kp-operator-request-id'];
+  const operatorRequestId = isOperatorStartRequest && typeof suppliedRequestId === 'string' &&
+    /^[a-zA-Z0-9._-]{1,80}$/.test(suppliedRequestId) ? suppliedRequestId : (isOperatorStartRequest ? crypto.randomUUID() : null);
+  const operatorStartedAt = isOperatorStartRequest ? Date.now() : 0;
+  if (isOperatorStartRequest) writeOperatorStartLog({ requestId: operatorRequestId, phase: 'received', startedAt: operatorStartedAt });
   const publicAdminRoute =
     (req.method === 'POST' && pathName === '/api/admin/login') ||
     (req.method === 'GET' && pathName === '/api/admin/me') ||
     (req.method === 'POST' && pathName === '/api/admin/logout') ||
     (req.method === 'POST' && pathName === '/api/admin/setup');
-  if (pathName.startsWith('/api/admin/') && !publicAdminRoute && !currentAdmin(req).user)
+  if (pathName.startsWith('/api/admin/') && !publicAdminRoute && !currentAdmin(req).user) {
+    if (isOperatorStartRequest) writeOperatorStartLog({ requestId: operatorRequestId, phase: 'unauthorized', status: 401, startedAt: operatorStartedAt });
     return send(res, 401, { error: 'Authentication required.' });
+  }
 
   if (req.method === 'GET' && pathName === '/health')
     return send(res, 200, { ok: true, service: 'khonjparvaz-backend' });
@@ -142,17 +157,24 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, { ok: true }, { 'set-cookie': cookieHeader('', true) });
   }
 
-  if (req.method === 'POST' && pathName === '/api/admin/operator/start') {
+  if (isOperatorStartRequest) {
+    let supplier = 'unknown';
     try {
       const body = await readJson(req);
+      supplier = ['alibaba', 'parto', 'irantkt'].includes(body.supplier) ? body.supplier : 'unknown';
       const credentials = { supplier: body.supplier, username: body.username, password: body.password };
       body.username = '';
       body.password = '';
       let result;
       try { result = await startSupplierSession(credentials); }
       finally { credentials.username = ''; credentials.password = ''; }
+      writeOperatorStartLog({ requestId: operatorRequestId, phase: 'completed', status: 200,
+        startedAt: operatorStartedAt, supplier });
       return send(res, 200, result);
     } catch (error) {
+      const phase = error.message === 'اپراتور مرورگر هنوز روی سرور فعال نشده است.' ? 'disabled' : 'failed';
+      writeOperatorStartLog({ requestId: operatorRequestId, phase, status: 400,
+        startedAt: operatorStartedAt, supplier });
       return send(res, 400, { error: error.message || 'اپراتور نتوانست نشست مرورگر را شروع کند.' });
     }
   }
