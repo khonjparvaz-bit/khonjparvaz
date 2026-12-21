@@ -1,0 +1,107 @@
+'use strict';
+
+// Browser operator foundation. Credentials are used only in-memory and are
+// never written to logs, files, browser storage, or a database.
+const { chromium } = require('playwright');
+
+const SUPPLIERS = Object.freeze({
+  alibaba: { name: 'Alibaba Seller', loginUrl: 'https://seller.alibaba.ir/' },
+  parto: { name: 'Parto CRS', loginUrl: 'https://www.partocrs.ir/Authenticate?ReturnUrl=%2FDashboard%2FHome' },
+  irantkt: { name: 'IranTicket', loginUrl: 'https://www.irantkt.ir/Systems/Login.aspx' }
+});
+
+const sessions = new Map();
+
+function safeStatus(session) {
+  return {
+    id: session.id,
+    supplier: session.supplier,
+    state: session.state,
+    url: session.url || null,
+    title: session.title || null,
+    message: session.message,
+    startedAt: session.startedAt
+  };
+}
+
+async function startSupplierSession({ supplier, username, password }) {
+  if (process.env.OPERATOR_BROWSER_ENABLED !== 'true') {
+    throw new Error('اپراتور مرورگر هنوز روی سرور فعال نشده است.');
+  }
+  const config = SUPPLIERS[supplier];
+  if (!config) throw new Error('تأمین‌کننده ناشناخته است.');
+  if (typeof username !== 'string' || !username.trim() ||
+      typeof password !== 'string' || !password) {
+    throw new Error('نام کاربری و رمز عبور الزامی است.');
+  }
+  if ([...sessions.values()].some(s => s.supplier === supplier && s.state === 'running')) {
+    throw new Error('برای این تأمین‌کننده یک نشست فعال وجود دارد.');
+  }
+
+  const browser = await chromium.launch({
+    headless: true,
+    args: ['--no-sandbox', '--disable-dev-shm-usage']
+  });
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const id = require('node:crypto').randomUUID();
+  const session = {
+    id, supplier, browser, context, page, state: 'running',
+    message: 'در حال باز کردن صفحه ورود تأمین‌کننده.',
+    startedAt: new Date().toISOString()
+  };
+  sessions.set(id, session);
+
+  try {
+    await page.goto(config.loginUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    const passwordField = page.locator('input[type="password"]').first();
+    await passwordField.waitFor({ state: 'visible', timeout: 12000 });
+    const userField = page.locator(
+      'input:not([type="password"]):not([type="hidden"]):not([type="submit"]):not([type="button"])'
+    ).filter({ visible: true }).first();
+    await userField.fill(username, { timeout: 5000 });
+    await passwordField.fill(password, { timeout: 5000 });
+
+    // Submit only a conventional login form. CAPTCHA/OTP are never bypassed.
+    const submit = page.locator(
+      'button[type="submit"], input[type="submit"], button:has-text("ورود"), button:has-text("Login")'
+    ).first();
+    if (await submit.count()) {
+      await submit.click({ timeout: 5000 }).catch(() => {});
+      await page.waitForTimeout(2500);
+    }
+    session.url = page.url();
+    session.title = await page.title().catch(() => '');
+    session.message = 'اطلاعات ورود وارد شد؛ وضعیت ورود و درخواست کد تأیید باید بررسی شود.';
+    return safeStatus(session);
+  } catch (error) {
+    session.state = 'needs_attention';
+    session.url = page.url();
+    session.title = await page.title().catch(() => '');
+    session.message = 'ورود خودکار با ساختار فعلی صفحه کامل نشد؛ بررسی انسانی لازم است.';
+    return safeStatus(session);
+  } finally {
+    // Drop references to credentials immediately; they are not retained.
+    username = '';
+    password = '';
+  }
+}
+
+async function getOperatorSession(id) {
+  const session = sessions.get(id);
+  if (!session) return null;
+  session.url = session.page.url();
+  session.title = await session.page.title().catch(() => '');
+  return safeStatus(session);
+}
+
+async function stopOperatorSession(id) {
+  const session = sessions.get(id);
+  if (!session) return false;
+  sessions.delete(id);
+  session.state = 'stopped';
+  await session.browser.close().catch(() => {});
+  return true;
+}
+
+module.exports = { SUPPLIERS, startSupplierSession, getOperatorSession, stopOperatorSession };
