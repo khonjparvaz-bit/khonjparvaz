@@ -126,7 +126,7 @@ async function main() {
     assert.equal(await page.locator('#op-start').isEnabled(), true);
 
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => document.querySelector('#op-start').isEnabled());
+    await page.waitForFunction(() => document.querySelector('#op-start').disabled === false);
     assert.equal(await page.locator('#op-stop').isEnabled(), false, 'refresh shows no active server session after stop');
 
     await page.locator('#op-username').fill('fake-test-user');
@@ -136,7 +136,7 @@ async function main() {
     assert.equal(startCount, 2, 'a new session can start after the previous session is stopped');
 
     await page.locator('#op-stop').click();
-    await page.waitForFunction(() => document.querySelector('#op-start').isEnabled());
+    await page.waitForFunction(() => document.querySelector('#op-start').disabled === false);
     await page.locator('#op-username').fill('fake-test-user');
     await page.locator('#op-password').fill('fake-test-password');
     await page.locator('#op-start').click();
@@ -152,7 +152,7 @@ async function main() {
 }
 
 main().catch(error => {
-  process.stderr.write((error && error.message) || 'container smoke failed');
+  process.stderr.write((error && error.stack) || (error && error.message) || 'container smoke failed');
   process.stderr.write('\n');
   process.exitCode = 1;
 });
