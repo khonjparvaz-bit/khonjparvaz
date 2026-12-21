@@ -137,6 +137,21 @@ async function performOperatorAction(id, action) {
     throw new Error('انتخابگر صفحه معتبر نیست.');
   const target = session.page.locator(action.selector).first();
   if (action.type === 'click') {
+    const safety = await target.evaluate(el => {
+      const control = el.closest('button,a,input[type="submit"],[role="button"]') || el;
+      const label = [control.innerText, control.getAttribute('aria-label'), control.getAttribute('title'), control.value]
+        .filter(Boolean).join(' ').toLowerCase();
+      const href = control.getAttribute('href') || '';
+      const formAction = control.form?.getAttribute('action') || '';
+      return { label, href, formAction };
+    }).catch(() => ({ label: '', href: '', formAction: '' }));
+    if (/(رزرو|خرید|پرداخت|صدور|کنسل|لغو|book|pay|purchase|issue|cancel|ticket)/i.test(safety.label))
+      throw new Error('کلیک روی دکمه‌های رزرو، خرید، پرداخت، صدور یا لغو توسط اپراتور مسدود است.');
+    for (const destination of [safety.href, safety.formAction].filter(Boolean)) {
+      const resolved = new URL(destination, url.origin);
+      if (resolved.hostname !== url.hostname)
+        throw new Error('ارسال فرم یا انتقال به دامنه دیگر مجاز نیست.');
+    }
     await target.click({ timeout: 8000 });
   } else if (action.type === 'fill') {
     if (typeof action.value !== 'string' || action.value.length > 500)
