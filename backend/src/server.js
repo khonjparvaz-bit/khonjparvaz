@@ -7,7 +7,7 @@ const crypto = require('node:crypto');
 const { demoAdapter } = require('./adapters/demo');
 const { searchAcrossSuppliers } = require('./search');
 const { verifyPassword, rateLimitKey, createSession, getSession, destroySession, parseCookies } = require('./admin-auth');
-const { startSupplierSession, getOperatorSession, stopOperatorSession } = require('./operator-agent');
+const { startSupplierSession, getOperatorSession, inspectOperatorSession, performOperatorAction, stopOperatorSession } = require('./operator-agent');
 
 const PORT = Number(process.env.PORT || 8787);
 const MAX_BODY_BYTES = 16 * 1024;
@@ -161,6 +161,22 @@ const server = http.createServer(async (req, res) => {
     const result = await getOperatorSession(operatorStatus[1]);
     return result ? send(res, 200, result) : send(res, 404, { error: 'نشست اپراتور پیدا نشد.' });
   }
+  const operatorInspect = pathName.match(/^\/api\/admin\/operator\/([a-f0-9-]+)\/inspect$/i);
+  if (req.method === 'GET' && operatorInspect) {
+    try {
+      const result = await inspectOperatorSession(operatorInspect[1]);
+      return result ? send(res, 200, result) : send(res, 404, { error: 'نشست اپراتور پیدا نشد.' });
+    } catch (error) { return send(res, 400, { error: error.message || 'بررسی صفحه انجام نشد.' }); }
+  }
+  const operatorAction = pathName.match(/^\/api\/admin\/operator\/([a-f0-9-]+)\/action$/i);
+  if (req.method === 'POST' && operatorAction) {
+    try {
+      const body = await readJson(req);
+      const result = await performOperatorAction(operatorAction[1], body);
+      return send(res, 200, result);
+    } catch (error) { return send(res, 400, { error: error.message || 'عملیات مرورگر انجام نشد.' }); }
+  }
+
   const operatorStop = pathName.match(/^\/api\/admin\/operator\/([a-f0-9-]+)\/stop$/i);
   if (req.method === 'POST' && operatorStop) {
     const stopped = await stopOperatorSession(operatorStop[1]);
