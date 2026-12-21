@@ -9,7 +9,7 @@ const path = require('node:path');
 test('one-time web setup is token-gated and returns only an scrypt hash', async t => {
   const setupToken = crypto.randomBytes(32).toString('hex');
   const password = 'a-strong-test-password-2026';
-  const port = 24000 + Math.floor(Math.random() * 15000);
+  const port = 30000 + Math.floor(Math.random() * 5000);
   const base = 'http://127.0.0.1:' + port;
   const server = spawn(process.execPath, [path.join(__dirname, '../src/server.js')], {
     cwd: path.join(__dirname, '../..'),
