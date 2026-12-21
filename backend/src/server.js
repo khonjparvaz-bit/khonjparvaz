@@ -116,34 +116,21 @@ const server = http.createServer(async (req, res) => {
 
 
   if (req.method === 'POST' && pathName === '/api/admin/setup') {
-    if (ADMIN_PASSWORD_HASH) {
-      return send(res, 409, { error: 'راه‌اندازی قبلاً انجام شده است. از صفحه ورود استفاده کنید.' });
-    }
-    if (ADMIN_SETUP_TOKEN.length < 32) {
-      return send(res, 503, { error: 'راه‌اندازی امن هنوز توسط مدیر سرور فعال نشده است.' });
-    }
+    if (ADMIN_PASSWORD_HASH) return send(res, 409, { error: 'راه‌اندازی قبلاً انجام شده است. از صفحه ورود استفاده کنید.' });
+    if (ADMIN_SETUP_TOKEN.length < 32) return send(res, 503, { error: 'راه‌اندازی امن هنوز توسط مدیر سرور فعال نشده است.' });
     const limit = rateLimitKey('setup:' + (req.socket.remoteAddress || 'unknown'));
-    if (!limit.allowed) {
-      return send(res, 429, { error: 'تعداد تلاش‌ها بیش از حد مجاز است. کمی بعد دوباره تلاش کنید.' }, { 'retry-after': String(limit.retryAfter) });
-    }
+    if (!limit.allowed) return send(res, 429, { error: 'تعداد تلاش‌ها بیش از حد مجاز است.' }, { 'retry-after': String(limit.retryAfter) });
     try {
       const body = await readJson(req);
-      const suppliedToken = typeof body.setupToken === 'string' ? Buffer.from(body.setupToken) : Buffer.alloc(0);
-      const expectedToken = Buffer.from(ADMIN_SETUP_TOKEN);
-      const tokenOk = suppliedToken.length === expectedToken.length &&
-        crypto.timingSafeEqual(suppliedToken, expectedToken);
-      const password = body.password;
-      const confirmation = body.confirmation;
+      const supplied = typeof body.setupToken === 'string' ? Buffer.from(body.setupToken) : Buffer.alloc(0);
+      const expected = Buffer.from(ADMIN_SETUP_TOKEN);
+      const tokenOk = supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
       if (!tokenOk) return send(res, 401, { error: 'کد راه‌اندازی صحیح نیست.' });
-      if (typeof password !== 'string' || password.length < 14 || password.length > 256) {
-        return send(res, 400, { error: 'رمز باید حداقل ۱۴ نویسه داشته باشد.' });
-      }
-      if (password !== confirmation) {
-        return send(res, 400, { error: 'تکرار رمز با رمز اصلی یکسان نیست.' });
-      }
+      if (typeof body.password !== 'string' || body.password.length < 14 || body.password.length > 256) return send(res, 400, { error: 'رمز باید حداقل ۱۴ نویسه داشته باشد.' });
+      if (body.password !== body.confirmation) return send(res, 400, { error: 'تکرار رمز یکسان نیست.' });
       const salt = crypto.randomBytes(16).toString('hex');
-      const digest = crypto.scryptSync(password, salt, 64).toString('hex');
-      const passwordHash = 'scrypt
+      const digest = crypto.scryptSync(body.password, salt, 64).toString('hex');
+      return send(res, 200, { ok: true, username: ADMIN_USERNAME, passwordHash: 'scrypt
     if (!ADMIN_PASSWORD_HASH) {
       return send(res, 503, { error: 'Admin authentication is not configured. Set ADMIN_PASSWORD_HASH on the server.' });
     }
@@ -267,13 +254,7 @@ server.listen(PORT, '0.0.0.0', () => {
 server.listen(PORT, '0.0.0.0', () => {
   process.stdout.write('Khonj Parvaz app listening on ' + PORT + '\n');
 });
- + digest;
-      return send(res, 200, {
-        ok: true,
-        username: ADMIN_USERNAME,
-        passwordHash,
-        nextStep: 'این مقدار را در Render با نام ADMIN_PASSWORD_HASH ذخیره کنید؛ سپس ADMIN_SETUP_TOKEN را حذف کنید.'
-      });
+ + digest });
     } catch (error) {
       return send(res, 400, { error: error.message || 'درخواست نامعتبر است.' });
     }
