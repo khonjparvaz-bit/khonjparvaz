@@ -76,7 +76,7 @@ async function serveStatic(req, res, pathname) {
   if (decoded.includes('\\') || decoded.split('/').some(part => part.startsWith('.'))) {
     return send(res, 404, { error: 'Not found' });
   }
-  const relative = decoded === '/' ? 'index.html' : decoded === '/admin' || decoded === '/admin/' ? 'admin/index.html' : decoded.replace(/^\/+/, '');
+  const relative = decoded === '/' ? 'index.html' : decoded === '/admin' || decoded === '/admin/' ? 'admin/index.html' : decoded === '/admin/setup' || decoded === '/admin/setup/' ? 'admin/setup.html' : decoded.replace(/^\/+/, '');
   const first = relative.split('/')[0];
   if (['backend', 'docs', 'node_modules', '.github'].includes(first)) return send(res, 404, { error: 'Not found' });
   const filePath = path.resolve(STATIC_ROOT, relative);
