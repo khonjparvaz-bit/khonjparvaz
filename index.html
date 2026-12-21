@@ -70,7 +70,35 @@ language.addEventListener('change',e=>setLanguage(e.target.value));
 const returnField=document.getElementById('returnField'),returnInput=document.getElementById('return');
 document.querySelectorAll('input[name="trip"]').forEach(r=>r.addEventListener('change',()=>{const one=r.value==='one'&&r.checked; if(one){returnField.style.display='none';returnInput.required=false;returnInput.value=''}else if(r.checked){returnField.style.display='block';returnInput.required=true}}));
 const depart=document.getElementById('depart'),today=new Date();const localToday=new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);depart.min=localToday;returnInput.min=localToday;depart.addEventListener('change',()=>{returnInput.min=depart.value;if(returnInput.value&&returnInput.value<depart.value)returnInput.value=''});
-document.getElementById('flightForm').addEventListener('submit',e=>{e.preventDefault();const origin=document.getElementById('origin').value.trim(),destination=document.getElementById('destination').value.trim();const notice=document.getElementById('notice');if(origin.localeCompare(destination,undefined,{sensitivity:'base'})===0){notice.textContent=language.value==='en'?'Origin and destination must be different.':language.value==='ar'?'يجب أن تكون جهة المغادرة مختلفة عن جهة الوصول.':'مبدأ و مقصد نمی‌توانند یکسان باشند.';notice.classList.add('show');return}const trip=document.querySelector('input[name="trip"]:checked').value;if(trip==='round'&&returnInput.value&&returnInput.value<depart.value){notice.textContent=language.value==='en'?'Return date must be after departure.':language.value==='ar'?'يجب أن يكون تاريخ العودة بعد الذهاب.':'تاریخ برگشت باید بعد از تاریخ رفت باشد.';notice.classList.add('show');return}notice.textContent=translations[language.value].notReady;notice.classList.add('show')});
+const requestText={
+ fa:{same:"مبدأ و مقصد نمی‌توانند یکسان باشند.",return:"تاریخ برگشت باید بعد از تاریخ رفت باشد.",summary:"درخواست استعلام شما آماده است. قیمت و ظرفیت پس از بررسی آژانس اعلام می‌شود.",copy:"کپی خلاصه درخواست",copied:"خلاصه درخواست کپی شد.",copyFail:"امکان کپی خودکار نیست؛ متن را انتخاب و کپی کنید."},
+ en:{same:"Origin and destination must be different.",return:"Return date must be after departure.",summary:"Your quote request is ready. The agency will confirm price and availability.",copy:"Copy request summary",copied:"Request summary copied.",copyFail:"Automatic copy is unavailable; select and copy the text."},
+ ar:{same:"يجب أن يكون مكان المغادرة مختلفاً عن الوصول.",return:"يجب أن يكون تاريخ العودة بعد الذهاب.",summary:"طلب الاستعلام جاهز. ستؤكد الوكالة السعر والتوفر.",copy:"نسخ ملخص الطلب",copied:"تم نسخ ملخص الطلب.",copyFail:"النسخ التلقائي غير متاح؛ حدد النص وانسخه."}
+};
+document.getElementById('flightForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ const origin=document.getElementById('origin').value.trim(),destination=document.getElementById('destination').value.trim();
+ const notice=document.getElementById('notice'),lang=language.value,copy=requestText[lang]||requestText.fa;
+ const showMessage=message=>{notice.replaceChildren(document.createTextNode(message));notice.classList.add('show')};
+ if(origin.localeCompare(destination,undefined,{sensitivity:'base'})===0){showMessage(copy.same);return}
+ const trip=document.querySelector('input[name="trip"]:checked').value,departDate=depart.value,returnDate=returnInput.value;
+ if(trip==='round'&&(!returnDate||returnDate<departDate)){showMessage(copy.return);return}
+ const lines=[
+  lang==='en'?'Flight quote request':lang==='ar'?'طلب استعلام عن رحلة':'درخواست استعلام پرواز',
+  (lang==='en'?'From: ':lang==='ar'?'من: ':'مبدأ: ')+origin,
+  (lang==='en'?'To: ':lang==='ar'?'إلى: ':'مقصد: ')+destination,
+  (lang==='en'?'Departure: ':lang==='ar'?'الذهاب: ':'تاریخ رفت: ')+departDate,
+  ...(trip==='round'?[(lang==='en'?'Return: ':lang==='ar'?'العودة: ':'تاریخ برگشت: ')+returnDate]:[]),
+  (lang==='en'?'Passengers: ':lang==='ar'?'المسافرون: ':'مسافران: ')+document.getElementById('passengers').value,
+  lang==='en'?'Please confirm current price and availability.':lang==='ar'?'يرجى تأكيد السعر والتوفر الحاليين.':'لطفاً قیمت و ظرفیت فعلی را تأیید کنید.'
+ ];
+ notice.replaceChildren();
+ const summary=document.createElement('p');summary.textContent=copy.summary;notice.appendChild(summary);
+ const details=document.createElement('textarea');details.readOnly=true;details.rows=Math.min(lines.length+1,8);details.value=lines.join('\\n');details.setAttribute('aria-label',lang==='en'?'Request details':lang==='ar'?'تفاصيل الطلب':'جزئیات درخواست');notice.appendChild(details);
+ const button=document.createElement('button');button.type='button';button.textContent=copy.copy;
+ button.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(details.value);button.textContent=copy.copied}catch{button.textContent=copy.copyFail;details.focus();details.select()}});
+ notice.appendChild(button);notice.classList.add('show');
+});
 document.getElementById('year').textContent=new Intl.DateTimeFormat('fa-IR',{year:'numeric'}).format(new Date());
 setLanguage('fa');
 </script>
