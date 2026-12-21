@@ -221,15 +221,44 @@
       document.getElementById('op-details').textContent = (data.title || '') + '\n' + (data.text || data.message || '') + '\n\nفیلدها:\n' + fields;
     }
     document.getElementById('op-start').addEventListener('click', async () => {
-      const btn = document.getElementById('op-start'); btn.disabled = true;
-      const username = document.getElementById('op-username').value;
-      const password = document.getElementById('op-password').value;
-      document.getElementById('op-password').value = '';
+      const btn = document.getElementById('op-start');
+      const username = document.getElementById('op-username').value.trim();
+      const passwordField = document.getElementById('op-password');
+      const password = passwordField.value;
+      const supplier = document.getElementById('op-supplier').value;
+      if (!username || !password) {
+        opMessage.textContent = 'نام کاربری و رمز عبور را وارد کنید.';
+        return;
+      }
+      btn.disabled = true;
+      document.getElementById('op-inspect').disabled = true;
+      document.getElementById('op-stop').disabled = true;
+      document.getElementById('op-do').disabled = true;
+      opMessage.textContent = 'درخواست به سرور ارسال شد؛ در حال باز کردن مرورگر تأمین‌کننده… لطفاً تا یک دقیقه صبر کنید.';
+      passwordField.value = '';
       try {
-        const data = await operatorRequest('/api/admin/operator/start', { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({supplier:document.getElementById('op-supplier').value,username,password}) });
+        const controller = new AbortController();
+        const timeout = window.setTimeout(() => controller.abort(), 65000);
+        let data;
+        try {
+          data = await operatorRequest('/api/admin/operator/start', {
+            method: 'POST',
+            headers: {'content-type':'application/json'},
+            body: JSON.stringify({supplier, username, password}),
+            signal: controller.signal
+          });
+        } finally {
+          window.clearTimeout(timeout);
+        }
         renderOperator(data);
-      } catch (e) { opMessage.textContent = e.message; }
-      finally { btn.disabled = false; }
+      } catch (e) {
+        opMessage.textContent = e.name === 'AbortError'
+          ? 'پاسخ سرور بیش از ۶۵ ثانیه طول کشید. صفحه را یک‌بار تازه‌سازی کنید و گزارش را بررسی می‌کنیم.'
+          : 'شروع نشست ناموفق بود: ' + (e.message || 'خطای ارتباط با سرور');
+      } finally {
+        passwordField.value = '';
+        btn.disabled = false;
+      }
     });
     document.getElementById('op-inspect').addEventListener('click', async () => {
       if (!operatorSessionId) return;
