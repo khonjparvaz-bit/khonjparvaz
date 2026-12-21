@@ -7,7 +7,7 @@ const crypto = require('node:crypto');
 const { demoAdapter } = require('./adapters/demo');
 const { searchAcrossSuppliers } = require('./search');
 const { verifyPassword, rateLimitKey, createSession, getSession, destroySession, parseCookies } = require('./admin-auth');
-const { startSupplierSession, getOperatorSession, inspectOperatorSession, performOperatorAction, stopOperatorSession } = require('./operator-agent');
+const { startSupplierSession, getOperatorSession, getActiveOperatorSession, inspectOperatorSession, inspectActiveOperatorSession, performOperatorAction, stopOperatorSession, stopActiveOperatorSession } = require('./operator-agent');
 
 const PORT = Number(process.env.PORT || 8787);
 const MAX_BODY_BYTES = 16 * 1024;
@@ -180,6 +180,41 @@ const server = http.createServer(async (req, res) => {
       writeOperatorStartLog({ requestId: operatorRequestId, phase, status: 400,
         startedAt: operatorStartedAt, supplier });
       return send(res, 400, { error: error.message || 'اپراتور نتوانست نشست مرورگر را شروع کند.' });
+    }
+  }
+
+  if (req.method === 'GET' && pathName === '/api/admin/operator/active') {
+    try {
+      const session = await getActiveOperatorSession();
+      return send(res, 200, session || { active: false, state: 'idle', message: 'نشست فعالی وجود ندارد.' });
+    } catch {
+      return send(res, 500, { error: 'دریافت وضعیت نشست مرورگر انجام نشد؛ دوباره تلاش کنید.' });
+    }
+  }
+  if (req.method === 'GET' && pathName === '/api/admin/operator/active/inspect') {
+    try {
+      const session = await inspectActiveOperatorSession();
+      return session
+        ? send(res, 200, session)
+        : send(res, 404, { error: 'نشست فعالی برای به‌روزرسانی وجود ندارد.' });
+    } catch (error) {
+      return send(res, 409, { error: error.message || 'به‌روزرسانی وضعیت نشست انجام نشد.' });
+    }
+  }
+  if (req.method === 'POST' && pathName === '/api/admin/operator/stop') {
+    try {
+      const stopped = await stopActiveOperatorSession();
+      const session = stopped ? null : await getActiveOperatorSession();
+      return send(res, 200, {
+        stopped,
+        active: Boolean(session),
+        session,
+        message: stopped
+          ? 'نشست مرورگر بسته شد.'
+          : session ? 'بستن نشست کامل نشد؛ دوباره تلاش کنید.' : 'نشست فعالی وجود ندارد.'
+      });
+    } catch {
+      return send(res, 500, { error: 'بستن نشست مرورگر انجام نشد؛ وضعیت را تازه‌سازی کنید.' });
     }
   }
 
