@@ -2,13 +2,26 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { SUPPLIERS } = require('../src/operator-agent');
+const { SUPPLIERS, hasHumanVerificationText, isTransactionAction, isSafeClickLabel } = require('../src/operator-agent');
 
 test('only approved supplier origins are configured', () => {
   assert.deepEqual(Object.keys(SUPPLIERS).sort(), ['alibaba', 'irantkt', 'parto']);
   for (const supplier of Object.values(SUPPLIERS)) {
     assert.equal(new URL(supplier.loginUrl).protocol, 'https:');
   }
+});
+
+test('CAPTCHA and OTP indicators trigger a human attention state', () => {
+  assert.equal(hasHumanVerificationText('Please complete the CAPTCHA'), true);
+  assert.equal(hasHumanVerificationText('رمز یک بار مصرف را وارد کنید'), true);
+  assert.equal(hasHumanVerificationText('Select a flight and continue'), false);
+});
+
+test('browser action policy blocks transactions and allows only safe click labels', () => {
+  assert.equal(isTransactionAction('POST /supplier/checkout'), true);
+  assert.equal(isTransactionAction('خرید بلیط'), true);
+  assert.equal(isSafeClickLabel('جستجوی پرواز'), true);
+  assert.equal(isSafeClickLabel('Purchase'), false);
 });
 
 test('browser operator stays disabled unless explicitly enabled', async () => {
