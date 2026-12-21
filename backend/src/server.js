@@ -145,11 +145,12 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && pathName === '/api/admin/operator/start') {
     try {
       const body = await readJson(req);
-      const result = await startSupplierSession({
-        supplier: body.supplier,
-        username: body.username,
-        password: body.password
-      });
+      const credentials = { supplier: body.supplier, username: body.username, password: body.password };
+      body.username = '';
+      body.password = '';
+      let result;
+      try { result = await startSupplierSession(credentials); }
+      finally { credentials.username = ''; credentials.password = ''; }
       return send(res, 200, result);
     } catch (error) {
       return send(res, 400, { error: error.message || 'اپراتور نتوانست نشست مرورگر را شروع کند.' });
