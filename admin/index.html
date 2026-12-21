@@ -26,6 +26,16 @@
     .stat small{color:#718096}.stat strong{display:block;font-size:21px;margin-top:12px}
     .sections{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
     .tile{border:1px solid #e5ebf2;border-radius:12px;padding:16px}.tile b{display:block;margin-bottom:8px}.tile span{font-size:12px;color:#718096;line-height:1.8}
+    .operator{margin-top:18px;border:1px solid #dce6ef;border-radius:14px;padding:18px;background:#fbfdff}
+    .operator-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+    .operator input,.operator select{width:100%;padding:11px;border:1px solid #d5dee8;border-radius:8px;background:#fff}
+    .operator button{width:auto;margin:8px 0 0;padding:10px 14px}
+    .operator .secondary{background:#52677d}.operator .danger{background:#a33b3b}
+    .operator-output{margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .operator-output pre{white-space:pre-wrap;max-height:240px;overflow:auto;background:#f2f5f8;padding:12px;border-radius:8px;font-size:12px;line-height:1.8}
+    .operator-output img{max-width:100%;border:1px solid #dce4ec;border-radius:8px}
+    .operator small{display:block;color:#718096;line-height:1.8;margin-top:8px}
+    @media(max-width:700px){.operator-grid,.operator-output{grid-template-columns:1fr}}
     footer{text-align:center;color:#8795a5;font-size:11px;padding:28px}
     @media(max-width:850px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}}
     @media(max-width:480px){.stats,.sections{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}}
@@ -71,6 +81,27 @@
           <div class="tile"><b>گزارش‌های مالی</b><span>فروش، کمیسیون، سود، کنسلی و استرداد</span></div>
           <div class="tile"><b>تنظیمات و کاربران</b><span>مدیریت دسترسی‌ها، ثبت رویدادها و توقف اضطراری اپراتور</span></div>
         </div>
+        <section class="operator" id="operator-panel">
+          <h2>اپراتور مرورگری تأمین‌کنندگان</h2>
+          <p class="muted">ورود و کنترل دستی مرورگر در محیط امن پنل. اطلاعات ورود پس از ارسال از فرم پاک می‌شود؛ کد امنیتی و رمز یک‌بارمصرف باید توسط اپراتور انسانی وارد شود.</p>
+          <div class="operator-grid">
+            <label>تأمین‌کننده<select id="op-supplier"><option value="parto">پارتو CRS</option><option value="alibaba">علی‌بابا</option><option value="irantkt">ایران‌تیکت</option></select></label>
+            <label>نام کاربری<input id="op-username" autocomplete="off"></label>
+            <label>رمز عبور<input id="op-password" type="password" autocomplete="new-password"></label>
+          </div>
+          <button id="op-start" type="button">شروع نشست مرورگر</button>
+          <button id="op-inspect" class="secondary" type="button" disabled>به‌روزرسانی تصویر و وضعیت</button>
+          <button id="op-stop" class="danger" type="button" disabled>بستن نشست</button>
+          <div id="op-message" class="msg" role="status">اپراتور هنوز فعال نشده یا نشست آغاز نشده است.</div>
+          <div class="operator-grid">
+            <label>انتخابگر CSS برای اقدام دستی<input id="op-selector" placeholder='مثلاً input[name="otp"]'></label>
+            <label>مقدار یا کلید<input id="op-value" placeholder="کد تأیید / مقدار فیلد"></label>
+            <label>نوع عملیات<select id="op-action"><option value="fill">واردکردن متن</option><option value="click">کلیک</option><option value="press">فشردن کلید مجاز</option></select></label>
+          </div>
+          <button id="op-do" class="secondary" type="button" disabled>اجرای اقدام دستی</button>
+          <small>اقدام دستی فقط روی صفحه فعلی دامنه تأمین‌کننده انجام می‌شود. هیچ CAPTCHA یا سازوکار امنیتی دور زده نمی‌شود. فعلاً جست‌وجوی خودکار پرواز و استخراج قیمت هر سایت هنوز تکمیل نشده است.</small>
+          <div class="operator-output"><div><b>تصویر صفحه تأمین‌کننده</b><div><img id="op-shot" alt="تصویر مرورگر تأمین‌کننده" hidden></div></div><div><b>متن و فیلدهای قابل مشاهده</b><pre id="op-details">هنوز تصویری دریافت نشده است.</pre></div></div>
+        </section>
       </section>
     </div>
   </main>
@@ -170,6 +201,58 @@
       }
     });
 
+    let operatorSessionId = null;
+    const opMessage = document.getElementById('op-message');
+    async function operatorRequest(path, options = {}) {
+      const response = await fetch(API_BASE + path, { credentials: 'include', cache: 'no-store', ...options });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'درخواست اپراتور ناموفق بود.');
+      return data;
+    }
+    function renderOperator(data) {
+      operatorSessionId = data.id || operatorSessionId;
+      opMessage.textContent = data.message || ('وضعیت: ' + data.state);
+      document.getElementById('op-inspect').disabled = !operatorSessionId;
+      document.getElementById('op-stop').disabled = !operatorSessionId;
+      document.getElementById('op-do').disabled = !operatorSessionId;
+      const shot = document.getElementById('op-shot');
+      if (data.screenshot) { shot.src = 'data:image/jpeg;base64,' + data.screenshot; shot.hidden = false; }
+      const fields = (data.inputs || []).map(x => '#' + x.index + ' ' + x.tag + ' type=' + x.type + ' name=' + x.name + ' id=' + x.id + ' placeholder=' + x.placeholder + ' label=' + x.label).join('\n');
+      document.getElementById('op-details').textContent = (data.title || '') + '\n' + (data.text || data.message || '') + '\n\nفیلدها:\n' + fields;
+    }
+    document.getElementById('op-start').addEventListener('click', async () => {
+      const btn = document.getElementById('op-start'); btn.disabled = true;
+      const username = document.getElementById('op-username').value;
+      const password = document.getElementById('op-password').value;
+      document.getElementById('op-password').value = '';
+      try {
+        const data = await operatorRequest('/api/admin/operator/start', { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({supplier:document.getElementById('op-supplier').value,username,password}) });
+        renderOperator(data);
+      } catch (e) { opMessage.textContent = e.message; }
+      finally { btn.disabled = false; }
+    });
+    document.getElementById('op-inspect').addEventListener('click', async () => {
+      if (!operatorSessionId) return;
+      try { renderOperator(await operatorRequest('/api/admin/operator/' + operatorSessionId + '/inspect')); }
+      catch(e) { opMessage.textContent = e.message; }
+    });
+    document.getElementById('op-do').addEventListener('click', async () => {
+      if (!operatorSessionId) return;
+      try {
+        const body = {type:document.getElementById('op-action').value,selector:document.getElementById('op-selector').value,value:document.getElementById('op-value').value};
+        const data = await operatorRequest('/api/admin/operator/' + operatorSessionId + '/action', {method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+        opMessage.textContent = data.message || 'اقدام انجام شد؛ تصویر را به‌روزرسانی کنید.';
+      } catch(e) { opMessage.textContent = e.message; }
+    });
+    document.getElementById('op-stop').addEventListener('click', async () => {
+      if (!operatorSessionId) return;
+      try {
+        await operatorRequest('/api/admin/operator/' + operatorSessionId + '/stop', {method:'POST',headers:{'content-type':'application/json'},body:'{}'});
+        operatorSessionId = null; document.getElementById('op-inspect').disabled = true;
+        document.getElementById('op-stop').disabled = true; document.getElementById('op-do').disabled = true;
+        document.getElementById('op-shot').hidden = true; opMessage.textContent = 'نشست مرورگر بسته شد.';
+      } catch(e) { opMessage.textContent = e.message; }
+    });
     checkSession();
     window.setInterval(checkSession, 60000);
     window.addEventListener('focus', checkSession);
