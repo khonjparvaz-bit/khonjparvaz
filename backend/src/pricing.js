@@ -33,7 +33,14 @@ function calculateCustomerPrice({
   const topUpToman = Math.max(0, targetProfitToman - commissionToman);
   const totalProfitToman = commissionToman + topUpToman;
   const customerPriceToman = baseFareToman + topUpToman;
-  const gatewayFeeToman = gatewayFeeFixedToman + Math.ceil(customerPriceToman * gatewayFeeBps / 10000);
+  if (!Number.isSafeInteger(customerPriceToman)) throw new RangeError('Customer price exceeds the safe integer range');
+  const percentageFee = (BigInt(customerPriceToman) * BigInt(gatewayFeeBps) + 9999n) / 10000n;
+  const gatewayFeeBig = BigInt(gatewayFeeFixedToman) + percentageFee;
+  const amountDueBig = BigInt(customerPriceToman) + gatewayFeeBig;
+  if (gatewayFeeBig > BigInt(Number.MAX_SAFE_INTEGER) || amountDueBig > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new RangeError('Payment amount exceeds the safe integer range');
+  }
+  const gatewayFeeToman = Number(gatewayFeeBig);
   return Object.freeze({
     baseFareToman,
     commissionToman,
@@ -42,7 +49,7 @@ function calculateCustomerPrice({
     totalProfitToman,
     customerPriceToman,
     gatewayFeeToman,
-    amountDueToman: customerPriceToman + gatewayFeeToman
+    amountDueToman: Number(amountDueBig)
   });
 }
 
