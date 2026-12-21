@@ -86,7 +86,7 @@ async function main() {
     await page.waitForFunction(() => document.querySelector('#op-message').textContent.includes('شناسه پیگیری'));
     assert.equal(await page.locator('#op-password').inputValue(), '', 'password field clears after network failure');
     assert.equal(await page.locator('#op-start').isEnabled(), true, 'start button is re-enabled after network failure');
-    process.stdout.write('container smoke passed: /health, /admin, mocked operator POST, cookie, progress and network error\\n');
+    process.stdout.write('container smoke passed: /health, /admin, mocked operator POST, cookie, progress and network error' + String.fromCharCode(10));
   } finally {
     if (browser) await browser.close().catch(() => {});
     server.kill('SIGTERM');
