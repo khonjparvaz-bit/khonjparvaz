@@ -11,7 +11,7 @@ test('admin API login, protected routes, session and logout work together', asyn
   const password = 'test-only-password-123';
   const salt = crypto.randomBytes(16).toString('hex');
   const digest = crypto.scryptSync(password, salt, 64).toString('hex');
-  const port = 20000 + Math.floor(Math.random() * 20000);
+  const port = 20000 + Math.floor(Math.random() * 5000);
   const base = 'http://127.0.0.1:' + port;
   const server = spawn(process.execPath, [path.join(__dirname, '../src/server.js')], {
     cwd: path.join(__dirname, '../..'),
