@@ -7,5 +7,8 @@
     "start": "node src/server.js",
     "test": "node --test"
   },
+  "dependencies": {
+    "playwright": "^1.56.1"
+  },
   "engines": { "node": ">=18" }
 }
