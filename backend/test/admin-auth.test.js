@@ -25,6 +25,18 @@ test('cookie parser reads session token', () => {
   assert.equal(parseCookies('a=1; kp_admin_session=abc%2Fdef').kp_admin_session, 'abc/def');
 });
 
+test('malformed cookie encoding is ignored safely', () => {
+  assert.doesNotThrow(() => parseCookies('kp_admin_session=%'));
+  assert.equal(parseCookies('kp_admin_session=%').kp_admin_session, '');
+});
+
+test('session expires exactly after eight hours', () => {
+  const startedAt = 1_000;
+  const token = createSession('khonjparvaz', startedAt);
+  assert.deepEqual(getSession(token, startedAt + 8 * 60 * 60 * 1000 - 1), { username: 'khonjparvaz' });
+  assert.equal(getSession(token, startedAt + 8 * 60 * 60 * 1000), null);
+});
+
 test('login rate limiter allows eight attempts then blocks', () => {
   const ip = 'test-' + crypto.randomBytes(8).toString('hex');
   for (let i = 0; i < 8; i++) assert.equal(rateLimitKey(ip).allowed, true);
