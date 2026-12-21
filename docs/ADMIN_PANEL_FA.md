@@ -23,9 +23,9 @@ node backend/scripts/create-admin-password-hash.js
 
 ## سرویس آزمایشی مستقل در Render
 
-فایل آماده‌سازی سرویس رایگان مستقل در [`render.staging.yaml`](RENDER_STAGING_FA.md) تعریف شده است. این فایل سرویس `khonjparvaz-admin-staging` را به شاخه `codex/admin-login-session-ui` وصل می‌کند و Auto Deploy خودکار را خاموش می‌گذارد.
+تنظیم سرویس رایگان مستقل در [`render.staging.yaml`](../render.staging.yaml) آماده است. این فایل سرویس `khonjparvaz-admin-staging` را به شاخه `codex/admin-login-session-ui` وصل می‌کند و Auto Deploy خودکار را خاموش می‌گذارد.
 
-ساخت سرویس از Dashboard یک منبع جدید می‌سازد و اجرای اولیه آن Deploy دارد. این کار هنوز انجام نشده است. هنگام ساخت Blueprint، فایل `render.staging.yaml` را به‌عنوان مسیر فایل انتخاب کنید و هش رمز را فقط در درخواست محرمانه اولیه Render وارد کنید. راهنمای مرحله‌به‌مرحله در [راهنمای سرویس آزمایشی Render](RENDER_STAGING_FA.md) است.
+ساخت سرویس از Dashboard یک منبع جدید می‌سازد و اجرای اولیه آن Deploy دارد. این کار هنوز انجام نشده است. هنگام ساخت Blueprint، فایل `render.staging.yaml` را به‌عنوان مسیر فایل انتخاب کنید و هش رمز را فقط در فیلد محرمانه اولیه Render وارد کنید. راهنمای مرحله‌به‌مرحله در [راهنمای سرویس آزمایشی Render](RENDER_STAGING_FA.md) است.
 
 ## بخش‌های بعدی پنل
 
