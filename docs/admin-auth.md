@@ -16,7 +16,7 @@ Run this from the repository root in an interactive terminal:
 node backend/scripts/create-admin-password-hash.js
 ```
 
-The password is entered without echo and must be at least 12 characters. The script prints one `ADMIN_PASSWORD_HASH=...` line. Copy that value directly into the hosting provider's secret environment-variable field. Do not paste it into source files, issue comments, or chat. After setting it in the hosting dashboard, restart or deploy the service only when explicitly approved.
+The password is entered without echo and must be at least 14 characters. The script prints one `ADMIN_PASSWORD_HASH=...` line. Copy that value directly into the hosting provider's secret environment-variable field. Do not paste it into source files, issue comments, or chat. After setting it in the hosting dashboard, restart or deploy the service only when explicitly approved.
 
 Ensure `ADMIN_USERNAME` is set to `khonjparvaz`.
 
