@@ -87,14 +87,27 @@
           <p class="muted">این بخش فقط از نشست فعال علی‌بابا استفاده می‌کند و خرید یا صدور بلیت انجام نمی‌دهد.</p>
           <div class="operator-grid">
             <label>نوع مسیر<select id="ali-route"><option value="domestic">داخلی</option><option value="international">خارجی</option></select></label>
-            <label>مبدأ<input id="ali-origin" placeholder="مثلاً تهران" required></label>
-            <label>مقصد<input id="ali-destination" placeholder="مثلاً مشهد" required></label>
+            <label>مبدأ<input id="ali-origin" list="ali-airports" value="شیراز" placeholder="نام شهر یا فرودگاه؛ مثلاً شیراز" autocomplete="off" required></label>
+            <label>مقصد<input id="ali-destination" list="ali-airports" value="تهران" placeholder="نام شهر یا فرودگاه؛ مثلاً تهران" autocomplete="off" required></label>
             <label>تاریخ رفت<input id="ali-date" type="date" required></label>
             <label>تعداد مسافر<input id="ali-passengers" type="number" min="1" max="9" value="1"></label>
             <label>نوع سفر<select id="ali-trip"><option value="one">یک‌طرفه</option><option value="round">رفت‌وبرگشت</option></select></label>
             <label id="ali-return-wrap" hidden>تاریخ برگشت<input id="ali-return" type="date"></label>
           </div>
-          <button id="ali-search" type="button">جست‌وجوی پرواز در علی‌بابا</button>
+          <datalist id="ali-airports">
+            <option value="شیراز"></option>
+            <option value="شیراز - فرودگاه شهید دستغیب (SYZ)"></option>
+            <option value="تهران"></option>
+            <option value="تهران - فرودگاه مهرآباد (THR)"></option>
+            <option value="تهران - فرودگاه امام خمینی (IKA)"></option>
+            <option value="مشهد - فرودگاه شهید هاشمی‌نژاد (MHD)"></option>
+            <option value="اصفهان - فرودگاه شهید بهشتی (IFN)"></option>
+            <option value="تبریز - فرودگاه شهید مدنی (TBZ)"></option>
+            <option value="اهواز - فرودگاه بین‌المللی اهواز (AWZ)"></option>
+            <option value="کیش - فرودگاه بین‌المللی کیش (KIH)"></option>
+          </datalist>
+          <small class="muted">با تایپ نام شهر، پیشنهاد شهر و فرودگاه نمایش داده می‌شود. در جست‌وجوی علی‌بابا نیز پیشنهادهای خود تأمین‌کننده انتخاب می‌شوند.</small>
+          <button id="ali-search" type="button">جست‌وجوی پرواز در علی‌بابا</button>جست‌وجوی پرواز در علی‌بابا</button>
           <div class="operator-output"><div><b>نتایج قابل مشاهده تأمین‌کننده</b><pre id="ali-results">هنوز جست‌وجویی انجام نشده است.</pre></div><div><b>وضعیت</b><pre id="ali-status">منتظر جست‌وجو…</pre></div></div>
         </section>
         <section class="operator" id="operator-panel">
