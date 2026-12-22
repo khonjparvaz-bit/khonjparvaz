@@ -100,6 +100,13 @@ async function main() {
     assert.match(await page.title(), /خنج پرواز/);
     await page.waitForFunction(() => document.querySelector('#op-start').disabled === false);
 
+    // Both Jalali and Gregorian modes must be available in the admin supplier search.
+    await page.locator('#ali-date-display').click();
+    await page.locator('#ali-date-pop .calendar-modes button').filter({ hasText: 'میلادی' }).click();
+    await page.locator('#ali-date-pop .jalali-days button:not(:disabled)').first().click();
+    assert.match(await page.locator('#ali-date').inputValue(), /^\\d{4}-\\d{2}-\\d{2}$/);
+    assert.match(await page.locator('#ali-date-display').inputValue(), /\\|/);
+
     await page.locator('#op-username').fill('fake-test-user');
     await page.locator('#op-password').fill('fake-test-password');
     const firstClick = page.locator('#op-start').click();
@@ -177,7 +184,11 @@ async function main() {
     await page.locator('input[name="trip"][value="one"]').check();
     await page.locator('#origin').fill('تهران');
     await page.locator('#destination').fill('شیراز');
-    await page.locator('#depart').fill(new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10));
+    await page.locator('#departDisplay').click();
+    await page.locator('#departPop .dual-calendar-modes button').filter({ hasText: 'میلادی' }).click();
+    await page.locator('#departPop .dual-calendar-days button:not(:disabled)').first().click();
+    assert.match(await page.locator('#depart').inputValue(), /^\\d{4}-\\d{2}-\\d{2}$/);
+    assert.match(await page.locator('#departDisplay').inputValue(), /\\|/);
     await page.locator('#flightForm button[type="submit"]').click();
     await page.waitForFunction(() => document.querySelector('#notice').textContent.includes('داده آزمایشی'));
     assert.equal(customerSearchBody.origin, 'THR');
