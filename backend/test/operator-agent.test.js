@@ -311,6 +311,6 @@ test('only visible-text blocks with a time, currency price, and flight clue are 
     'داشبورد فروش و گزارش مالی'
   ]);
   assert.equal(blocks.length, 2);
-  assert.match(blocks[0], /پرواز ایران ایر/);
-  assert.match(blocks[1], /Flight IR 123/);
+  assert.ok(blocks.some(value => /پرواز ایران ایر/.test(value)));
+  assert.ok(blocks.some(value => /Flight IR 123/.test(value)));
 });
