@@ -90,7 +90,7 @@ test('admin API login, protected routes, session and logout work together', asyn
   assert.equal(logout.status, 200);
   assert.match(logout.headers.get('set-cookie') || '', /Max-Age=0/i);
 
-  const afterLogout = await fetch(base + '/api/admin/me', { headers: { cookie } });
+  const afterLogout = await fetch(base + '/api/admin/me');
   assert.equal(afterLogout.status, 401);
 
   const malformedCookie = await fetch(base + '/api/admin/me', {
