@@ -526,7 +526,9 @@ async function setSupplierDate(page, field, dateValue, readFields, locatorFor) {
   if (!selected.clicked) {
     throw new Error('تقویم علی‌بابا باز شد، اما روز موردنظر در ماه صحیح پیدا نشد؛ ' +
       'برای جلوگیری از انتخاب تاریخ اشتباه متوقف شد. ' +
-      (selected.calendarText || selected.error || '').slice(0, 350));
+      JSON.stringify({ expected: selected.expected, monthVisible: selected.monthVisible,
+        candidates: selected.candidates, calendarText: selected.calendarText,
+        error: selected.error }).slice(0, 900));
   }
   await page.waitForTimeout(300);
   const actual = await input.inputValue().catch(() => '');
