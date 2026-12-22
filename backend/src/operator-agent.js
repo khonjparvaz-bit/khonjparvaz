@@ -413,6 +413,24 @@ async function stopActiveOperatorSession() {
 }
 
 
+function normalizeSupplierText(value) {
+  return String(value || '').normalize('NFKC').replace(/[يى]/g, 'ی').replace(/ك/g, 'ک')
+    .replace(/[\u064B-\u065F\u0670]/g, '').replace(/[\u200c\u200f\u202a-\u202e]/g, '')
+    .replace(/\s+/g, ' ').trim().toLocaleLowerCase('fa');
+}
+
+function extractPricedFlightBlocks(blocks) {
+  const hasTime = value => /(?:^|\s)[0-9۰-۹٠-٩]{1,2}:[0-9۰-۹٠-٩]{2}(?:\s|$)/.test(value);
+  const hasPrice = value => /[0-9۰-۹٠-٩,٬،]{5,}\s*(?:تومان|ریال)|(?:تومان|ریال)\s*[0-9۰-۹٠-٩,٬،]{5,}/.test(value);
+  const hasFlightClue = value => /پرواز|هواپیم|flight|airline|[a-z]{2}\s?[0-9۰-۹٠-٩]{2,}/i.test(value);
+  return [...new Set((blocks || []).map(value => String(value || '').replace(/\s+/g, ' ').trim())
+    .filter(value => value.length > 25 && value.length < 1800)
+    .filter(value => {
+      const normalized = normalizeSupplierText(value);
+      return hasTime(normalized) && hasPrice(normalized) && hasFlightClue(normalized);
+    }))].sort((a, b) => a.length - b.length).slice(0, 40);
+}
+
 async function searchAlibabaFlights(query) {
   await pruneSessions();
   const session = [...sessions.values()].find(item => item.supplier === 'alibaba' && item.state === 'running');
@@ -423,96 +441,126 @@ async function searchAlibabaFlights(query) {
     session.message = 'تأیید انسانی لازم است؛ مدیر باید CAPTCHA یا OTP را در همان صفحه تکمیل کند.';
     throw new Error(session.message);
   }
+
   const page = session.page;
+  const routeType = query.routeType === 'international' ? 'international' : 'domestic';
+  const routeLabelPattern = routeType === 'international'
+    ? /پروازهای?\s*خارجی|پرواز\s*خارجی|خارجی|international/i
+    : /پروازهای?\s*داخلی|پرواز\s*داخلی|داخلی|domestic/i;
+
+  // Keep each input's own label/container text separate. A whole-form parent
+  // used to make both origin and destination match the same input.
   const readFields = () => page.evaluate(() => Array.from(document.querySelectorAll('input,select,textarea'))
     .map((el, domIndex) => {
-      const labelled = el.labels ? Array.from(el.labels).map(x => x.innerText).join(' ') : '';
+      const labels = el.labels ? Array.from(el.labels).map(x => x.innerText).join(' ') : '';
       const labelledBy = (el.getAttribute('aria-labelledby') || '').split(/\s+/)
         .map(id => document.getElementById(id)?.innerText || '').join(' ');
-      const parentText = el.parentElement?.innerText || '';
-      return { domIndex, tag: el.tagName.toLowerCase(), type: el.type || '',
+      const root = el.closest('label,.ant-form-item,.el-form-item,.form-group,.form-field,[class*="field"],[class*="Field"]');
+      const rootText = root?.innerText || '';
+      const parentText = el.parentElement?.querySelectorAll('input,select,textarea').length === 1
+        ? (el.parentElement?.innerText || '') : '';
+      const primary = [el.name, el.id, el.placeholder, el.getAttribute('aria-label'), labels, labelledBy]
+        .filter(Boolean).join(' ');
+      return { domIndex, tag: el.tagName.toLowerCase(), type: el.type || '', value: el.value || '',
         visible: Boolean(el.getClientRects().length), disabled: el.disabled,
-        text: [el.name, el.id, el.placeholder, el.getAttribute('aria-label'), labelled, labelledBy,
-          parentText.slice(0, 180)].filter(Boolean).join(' ').toLowerCase() };
+        text: [primary, rootText, rootText ? '' : parentText].filter(Boolean).join(' ').toLowerCase() };
     }));
+  const getRouteFields = fields => {
+    const usable = fields.filter(f => f.visible && !f.disabled);
+    const origin = usable.find(f => /مبدأ|مبدا|origin|from|departure.?city/.test(f.text));
+    const destination = usable.find(f => f.domIndex !== origin?.domIndex &&
+      /مقصد|destination|to.?city/.test(f.text));
+    return { origin, destination };
+  };
+
   let fields = await readFields();
-  const hasRouteFields = () => fields.some(f => f.visible && /مبدأ|مبدا|origin|from|departure.?city/.test(f.text)) &&
-    fields.some(f => f.visible && /مقصد|destination|to.?city/.test(f.text));
-  if (!hasRouteFields()) {
-    // Look beyond ordinary anchors: Alibaba's dashboard tiles may be clickable divs/spans.
-    const clicked = await page.evaluate(() => {
+  let routeFields = getRouteFields(fields);
+  if (!routeFields.origin || !routeFields.destination) {
+    const clicked = await page.evaluate(({ routeType }) => {
+      const pattern = routeType === 'international'
+        ? /پروازهای?\s*خارجی|پرواز\s*خارجی|خارجی|international/i
+        : /پروازهای?\s*داخلی|پرواز\s*داخلی|داخلی|domestic/i;
       const visible = el => {
         const r = el.getBoundingClientRect(), s = getComputedStyle(el);
         return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none';
       };
       const nodes = Array.from(document.querySelectorAll('a,button,[role="button"],[onclick],div,span,li'))
-        .filter(visible);
-      const matches = nodes.map(el => {
-        const text = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
-        const own = text.length <= 90 && /پروازهای?\s*داخلی|پرواز\s*داخلی|داخلی/.test(text);
-        const clickable = el.matches('a,button,[role="button"],[onclick]') ||
-          getComputedStyle(el).cursor === 'pointer' ||
-          Boolean(el.closest('a,button,[role="button"],[onclick]'));
-        return {el, text, own, clickable};
-      }).filter(x => x.own && x.clickable)
-        .sort((a,b) => a.text.length - b.text.length);
-      const target = matches[0]?.el;
+        .filter(visible).map(el => {
+          const text = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+          const own = text.length <= 90 && pattern.test(text);
+          const clickable = el.matches('a,button,[role="button"],[onclick]') ||
+            getComputedStyle(el).cursor === 'pointer' ||
+            Boolean(el.closest('a,button,[role="button"],[onclick]'));
+          return { el, text, own, clickable };
+        }).filter(x => x.own && x.clickable).sort((a,b) => a.text.length - b.text.length);
+      const target = nodes[0]?.el;
       if (!target) return false;
       (target.closest('a,button,[role="button"],[onclick]') || target).click();
       return true;
-    }).catch(() => false);
-    if (!clicked) throw new Error('بخش «پرواز داخلی» در داشبورد علی‌بابا پیدا نشد؛ هیچ جست‌وجویی اجرا نشد.');
-    await page.waitForTimeout(1800);
+    }, { routeType }).catch(() => false);
+    if (!clicked) throw new Error('بخش ' + (routeType === 'international' ? 'پرواز خارجی' : 'پرواز داخلی') + ' در داشبورد علی‌بابا پیدا نشد؛ هیچ جست‌وجویی اجرا نشد.');
+    await page.waitForTimeout(1600);
     assertSupplierOrigin(session);
     fields = await readFields();
+    routeFields = getRouteFields(fields);
   }
-  if (!hasRouteFields()) throw new Error('وارد بخش پرواز شدیم، اما فرم مبدأ و مقصد قابل شناسایی نیست؛ از نمایش داشبورد به‌عنوان نتیجه جلوگیری شد.');
-
-  const find = pattern => fields.find(f => f.visible && !f.disabled && pattern.test(f.text));
-  let originField = find(/مبدأ|مبدا|origin|from|departure.?city/);
-  let destinationField = find(/مقصد|destination|to.?city/);
-  // Some supplier forms omit accessible labels; use the first two visible text-like controls.
-  const textFields = fields.filter(f => f.visible && !f.disabled &&
-    ['text','search',''].includes(f.type) && !/نام|کاربر|رمز|email|phone|passenger/.test(f.text));
-  if (!originField && textFields.length) originField = textFields[0];
-  if (!destinationField && textFields.length > 1) destinationField = textFields.find(f => f.domIndex !== originField.domIndex);
-  if (!originField || !destinationField) throw new Error('فیلدهای مبدأ و مقصد پرواز پیدا نشدند.');
+  if (!routeFields.origin || !routeFields.destination) {
+    throw new Error('فرم پرواز باز شد، اما دو فیلد مستقل مبدأ و مقصد شناسایی نشدند؛ برای جلوگیری از جست‌وجوی مسیر اشتباه متوقف شد.');
+  }
 
   const locatorFor = field => page.locator('input,select,textarea').nth(field.domIndex);
+  const findField = (fieldsNow, pattern, excludedIndex) =>
+    fieldsNow.find(f => f.visible && !f.disabled && f.domIndex !== excludedIndex && pattern.test(f.text));
   const fillCity = async (field, city) => {
     const input = locatorFor(field);
     await input.fill(city, { timeout: 8000 });
-    await page.waitForTimeout(650);
-    // If Alibaba exposes its own airport/city autocomplete, choose the matching suggestion.
-    const suggestions = page.locator('[role="option"]:visible, li:visible, [class*="suggest"]:visible, [class*="autocomplete"]:visible');
+    await page.waitForTimeout(700);
+    // Only inspect actual autocomplete/option elements; do not click arbitrary
+    // navigation list items that happen to contain a city name.
+    const suggestions = page.locator('[role="option"]:visible,[class*="suggest"]:visible,[class*="autocomplete"]:visible,[class*="dropdown"]:visible li');
     const count = await suggestions.count().catch(() => 0);
-    for (let i = 0; i < Math.min(count, 20); i++) {
+    const wanted = normalizeSupplierText(city);
+    for (let i = 0; i < Math.min(count, 30); i++) {
       const option = suggestions.nth(i);
-      const label = (await option.innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
-      if (label && label.length < 180 && label.toLowerCase().includes(city.toLowerCase())) {
+      const label = normalizeSupplierText(await option.innerText().catch(() => ''));
+      if (label && label.length < 180 && (label === wanted || label.startsWith(wanted) ||
+          label.includes(' ' + wanted + ' ') || label.includes('(' + wanted + ')'))) {
         await option.click({ timeout: 3000 }).catch(() => {});
         return;
       }
     }
-    // Leave typed city in place when the supplier has no autocomplete.
   };
-  await fillCity(originField, query.origin);
-  await fillCity(destinationField, query.destination);
 
-  const departure = find(/تاریخ.*رفت|رفت.*تاریخ|departure.?date|start.?date/) ||
-    fields.find(f => f.visible && f.type === 'date');
-  const returning = find(/تاریخ.*برگشت|برگشت.*تاریخ|return.?date/);
-  if (departure) await locatorFor(departure).fill(query.departureDate, { timeout: 5000 }).catch(() => {});
-  if (query.tripType === 'round' && returning && query.returnDate)
-    await locatorFor(returning).fill(query.returnDate, { timeout: 5000 }).catch(() => {});
-  const passenger = find(/مسافر|passenger|adult/);
-  if (passenger && query.passengers) {
-    const p = locatorFor(passenger);
-    if (passenger.tag === 'select') await p.selectOption(String(query.passengers)).catch(() => {});
-    else await p.fill(String(query.passengers)).catch(() => {});
+  await fillCity(routeFields.origin, query.origin);
+  // Re-read after the first autocomplete selection; supplier widgets may
+  // re-render and change input indexes.
+  fields = await readFields();
+  routeFields = getRouteFields(fields);
+  if (!routeFields.destination || routeFields.destination.domIndex === routeFields.origin.domIndex) {
+    throw new Error('پس از انتخاب مبدأ، فیلد مقصد در فرم تأمین‌کننده پیدا نشد؛ جست‌وجو اجرا نشد.');
+  }
+  await fillCity(routeFields.destination, query.destination);
+
+  fields = await readFields();
+  const departure = findField(fields, /تاریخ.*رفت|رفت.*تاریخ|departure.?date|start.?date|تاریخ پرواز/, -1) ||
+    fields.find(f => f.visible && !f.disabled && f.type === 'date');
+  const returning = findField(fields, /تاریخ.*برگشت|برگشت.*تاریخ|return.?date/, departure?.domIndex);
+  if (!departure) throw new Error('فیلد تاریخ رفت در فرم علی‌بابا شناسایی نشد؛ جست‌وجو اجرا نشد.');
+  await locatorFor(departure).fill(query.departureDate, { timeout: 5000 });
+  if (query.tripType === 'round') {
+    if (!query.returnDate || !returning) throw new Error('فیلد تاریخ برگشت در فرم علی‌بابا پیدا نشد؛ جست‌وجوی رفت‌وبرگشت اجرا نشد.');
+    await locatorFor(returning).fill(query.returnDate, { timeout: 5000 });
   }
 
-  const searchButtons = page.locator('button:visible, input[type="submit"]:visible, [role="button"]:visible');
+  fields = await readFields();
+  const passenger = findField(fields, /مسافر|passenger|adult/, -1);
+  if (passenger && query.passengers) {
+    const p = locatorFor(passenger);
+    if (passenger.tag === 'select') await p.selectOption(String(query.passengers), { timeout: 4000 });
+    else if (passenger.type === 'number' || passenger.type === 'text') await p.fill(String(query.passengers), { timeout: 4000 });
+  }
+
+  const searchButtons = page.locator('button:visible,input[type="submit"]:visible,[role="button"]:visible');
   let clicked = false;
   for (let i = 0; i < await searchButtons.count(); i++) {
     const button = searchButtons.nth(i);
@@ -524,42 +572,47 @@ async function searchAlibabaFlights(query) {
     }
   }
   if (!clicked) throw new Error('فرم پرواز باز شد اما دکمه جست‌وجو پیدا نشد؛ هیچ نتیجه‌ای ساخته نشد.');
-  await page.waitForTimeout(3500);
+
+  await page.waitForTimeout(4500);
   assertSupplierOrigin(session);
   if (await isHumanVerificationRequired(page)) {
     session.state = 'needs_human';
     throw new Error('علی‌بابا تأیید انسانی درخواست کرده است؛ جست‌وجو متوقف شد.');
   }
+
   const visible = await page.evaluate(() => {
     const clean = value => String(value || '').replace(/\s+/g, ' ').trim();
-    const text = clean(document.body?.innerText).slice(0, 30000);
-    const blocks = Array.from(document.querySelectorAll('tr,[class*="flight"],[class*="Flight"],[class*="result"],[class*="Result"]'))
-      .filter(el => el.getClientRects().length)
-      .map(el => clean(el.innerText)).filter(value => value.length > 35 && value.length < 1800)
-      .filter((value, index, all) => all.indexOf(value) === index).slice(0, 80);
-    return { title: document.title, text, blocks };
+    const isVisible = el => {
+      const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+      return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden';
+    };
+    const body = clean(document.body?.innerText).slice(0, 40000);
+    const inputValues = Array.from(document.querySelectorAll('input,select,textarea'))
+      .filter(isVisible).map(el => clean(el.value)).filter(Boolean);
+    const candidates = Array.from(document.querySelectorAll('body *')).filter(isVisible)
+      .map(el => clean(el.innerText || el.textContent))
+      .filter(value => value.length > 25 && value.length < 1800);
+    return { title: document.title, text: body, inputValues, blocks: candidates };
   });
-  const normalizeRouteText = value => String(value || '').trim()
-    .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').toLocaleLowerCase('fa');
-  const pageText = normalizeRouteText(visible.text);
-  const routeVisible = [query.origin, query.destination].every(city =>
-    pageText.includes(normalizeRouteText(city)));
-  const pricedFlightBlocks = visible.blocks.filter(block => {
-    const value = normalizeRouteText(block);
-    const hasTime = /(?:^|\s)[0-9۰-۹٠-٩]{1,2}:[0-9۰-۹٠-٩]{2}(?:\s|$)/.test(value);
-    const hasPrice = /[0-9۰-۹٠-٩,٬،]{5,}\s*(?:تومان|ریال)|(?:تومان|ریال)\s*[0-9۰-۹٠-٩,٬،]{5,}/.test(value);
-    const hasFlightClue = /پرواز|هواپیم|[0-9۰-۹٠-٩]{2,}/.test(value);
-    return hasTime && hasPrice && hasFlightClue;
-  });
+  const pageText = normalizeSupplierText([visible.text, ...(visible.inputValues || [])].join(' '));
+  const requestedOrigin = normalizeSupplierText(query.origin);
+  const requestedDestination = normalizeSupplierText(query.destination);
+  const routeVisible = pageText.includes(requestedOrigin) && pageText.includes(requestedDestination);
+  const pricedFlightBlocks = extractPricedFlightBlocks(visible.blocks || []);
   if (!routeVisible || pricedFlightBlocks.length === 0) {
-    throw new Error('علی‌بابا هنوز نتیجه‌ای شامل مسیر انتخابی، ساعت پرواز و قیمت قابل تشخیص ارائه نکرده است؛ اطلاعات عمومی یا داشبورد به‌عنوان نتیجه پرواز نمایش داده نمی‌شود.');
+    const reason = !routeVisible
+      ? 'مسیر انتخابی در متن نتایج یا مقادیر فرم قابل تأیید نبود'
+      : 'بلوک قابل اتکایی شامل ساعت پرواز و قیمت دارای واحد پول پیدا نشد';
+    throw new Error('جست‌وجوی علی‌بابا انجام شد، اما ' + reason + '؛ صفحه داشبورد یا اطلاعات ناقص به‌عنوان پرواز نمایش داده نشد.');
   }
+
   session.url = page.url();
   session.title = visible.title;
   return { supplier: 'alibaba', live: true, searchedAt: new Date().toISOString(),
-    resultText: visible.text, resultBlocks: pricedFlightBlocks, url: new URL(page.url()).origin + new URL(page.url()).pathname };
+    resultText: visible.text, resultBlocks: pricedFlightBlocks,
+    url: new URL(page.url()).origin + new URL(page.url()).pathname };
 }
 
-module.exports = { searchAlibabaFlights, SUPPLIERS, hasHumanVerificationText, isTransactionAction, isSafeClickLabel,
+module.exports = { searchAlibabaFlights, SUPPLIERS, hasHumanVerificationText, isTransactionAction, isSafeClickLabel, normalizeSupplierText, extractPricedFlightBlocks,
   startSupplierSession, submitSupplierLogin, getOperatorSession, getActiveOperatorSession, inspectOperatorSession,
   inspectActiveOperatorSession, performOperatorAction, stopOperatorSession, stopActiveOperatorSession };
