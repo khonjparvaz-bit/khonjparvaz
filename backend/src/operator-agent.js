@@ -421,7 +421,7 @@ function normalizeSupplierText(value) {
 
 function extractPricedFlightBlocks(blocks) {
   const hasTime = value => /(?:^|\s)[0-9۰-۹٠-٩]{1,2}:[0-9۰-۹٠-٩]{2}(?:\s|$)/.test(value);
-  const hasPrice = value => /[0-9۰-۹٠-٩,٬،]{5,}\s*(?:تومان|ریال)|(?:تومان|ریال)\s*[0-9۰-۹٠-٩,٬،]{5,}/.test(value);
+  const hasPrice = value => /[0-9۰-۹٠-٩,٬،]{5,}\s*(?:تومان|ریال|rial|irr)|(?:تومان|ریال|rial|irr)\s*[0-9۰-۹٠-٩,٬،]{5,}/.test(value);
   const hasFlightClue = value => /پرواز|هواپیم|flight|airline|[a-z]{2}\s?[0-9۰-۹٠-٩]{2,}/i.test(value);
   return [...new Set((blocks || []).map(value => String(value || '').replace(/\s+/g, ' ').trim())
     .filter(value => value.length > 25 && value.length < 1800)
