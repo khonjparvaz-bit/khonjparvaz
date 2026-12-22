@@ -17,7 +17,7 @@ const MAX_SESSIONS = Number.isInteger(requestedSessionLimit) ? Math.min(3, Math.
 const SESSION_TTL_MS = 20 * 60 * 1000;
 const HUMAN_VERIFICATION = /captcha|recaptcha|hcaptcha|کپچا|کد امنیتی|رمز یک.?بار مصرف|otp|one.?time password|security code|verify code|two.?factor|authenticator/i;
 const TRANSACTION_ACTION = /رزرو|خرید|پرداخت|صدور|کنسل|لغو|استرداد|book|reserve|purchase|pay|payment|checkout|issue|cancel|refund|ticket/i;
-const SAFE_CLICK_ACTION = /(?:ورود|log\s?in|sign\s?in|جست(?:جو|‌وجو)|search|تأیید کد|تایید کد|verify|captcha|کد امنیتی|otp)/i;
+const SAFE_CLICK_ACTION = /(?:ورود|log\s?in|sign\s?in|جست(?:جو|‌وجو)|search|تأیید کد|تایید کد|verify|captcha|کد امنیتی|otp|متوجه شدم|فهمیدم|باشه|dismiss|close)/i;
 
 function hasHumanVerificationText(value) {
   return HUMAN_VERIFICATION.test(String(value || ''));

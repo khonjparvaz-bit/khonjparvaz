@@ -76,6 +76,7 @@ test('browser action policy blocks transactions and allows only safe click label
   assert.equal(isTransactionAction('POST /supplier/checkout'), true);
   assert.equal(isTransactionAction('خرید بلیط'), true);
   assert.equal(isSafeClickLabel('جستجوی پرواز'), true);
+  assert.equal(isSafeClickLabel('متوجه شدم'), true);
   assert.equal(isSafeClickLabel('Purchase'), false);
 });
 
