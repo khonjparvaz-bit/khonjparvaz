@@ -211,6 +211,7 @@
     let operatorStartPending = false;
     let operatorState = null;
     let operatorViewport = null;
+    let operatorScreenshotClickEnabled = false;
     let operatorLoginPending = false;
     const operatorLoginButton = document.getElementById('op-login');
     const opMessage = document.getElementById('op-message');
@@ -258,6 +259,7 @@
       operatorSessionId = null;
       operatorState = null;
       operatorViewport = null;
+      operatorScreenshotClickEnabled = false;
       updateOperatorControls();
       const shot = document.getElementById('op-shot');
       shot.removeAttribute('src');
@@ -430,12 +432,17 @@
     });
 
     document.getElementById('op-dismiss-notice').addEventListener('click', () => {
+      operatorScreenshotClickEnabled = true;
       opMessage.textContent = 'حالت کلیک مستقیم فعال است؛ حالا روی خود دکمه «متوجه شدم» در تصویر صفحه تأمین‌کننده کلیک کن.';
       document.getElementById('op-shot').scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
 
     document.getElementById('op-shot').addEventListener('click', async (event) => {
       const shot = event.currentTarget;
+      if (!operatorScreenshotClickEnabled) {
+        opMessage.textContent = 'ابتدا «فعال‌کردن کلیک مستقیم روی تصویر» را بزن.';
+        return;
+      }
       if (!operatorSessionId || !operatorViewport || !shot.naturalWidth || !shot.naturalHeight) {
         opMessage.textContent = 'ابتدا تصویر و وضعیت صفحه را به‌روزرسانی کن.';
         return;
