@@ -2,9 +2,7 @@
 
 const crypto = require('node:crypto');
 
-const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
-const sessions = new Map();
-const attempts = new Map();
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 function verifyPassword(password, encodedHash) {
   if (typeof password !== 'string' || typeof encodedHash !== 'string') return false;
@@ -15,6 +13,8 @@ function verifyPassword(password, encodedHash) {
   const actual = crypto.scryptSync(password, salt, 64);
   return crypto.timingSafeEqual(actual, expected);
 }
+
+const attempts = new Map();
 
 function rateLimitKey(ip) {
   const now = Date.now();
@@ -28,25 +28,43 @@ function rateLimitKey(ip) {
   return { allowed: entry.count <= 8, retryAfter: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)) };
 }
 
-function createSession(username, now = Date.now()) {
-  const token = crypto.randomBytes(32).toString('base64url');
-  sessions.set(token, { username, expiresAt: now + SESSION_TTL_MS });
-  return token;
+// Signed, self-contained sessions survive application restarts and do not depend on
+// process memory. The password hash is already a high-entropy server-side secret.
+function sessionSignature(payload, secret) {
+  return crypto.createHmac('sha256', secret).update(payload).digest('base64url');
 }
 
-function getSession(token, now = Date.now()) {
-  if (!token) return null;
-  const session = sessions.get(token);
-  if (!session) return null;
-  if (now >= session.expiresAt) {
-    sessions.delete(token);
+function createSession(username, secret, now = Date.now()) {
+  if (typeof secret !== 'string' || secret.length < 32) {
+    throw new Error('Admin session signing secret is not configured.');
+  }
+  const payload = Buffer.from(JSON.stringify({
+    username,
+    expiresAt: now + SESSION_TTL_MS
+  })).toString('base64url');
+  return payload + '.' + sessionSignature(payload, secret);
+}
+
+function getSession(token, secret, now = Date.now()) {
+  if (typeof token !== 'string' || typeof secret !== 'string' || secret.length < 32) return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [payload, signature] = parts;
+  const expected = Buffer.from(sessionSignature(payload, secret));
+  const supplied = Buffer.from(signature);
+  if (expected.length !== supplied.length || !crypto.timingSafeEqual(expected, supplied)) return null;
+  try {
+    const session = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (typeof session.username !== 'string' || !Number.isFinite(session.expiresAt) || now >= session.expiresAt) return null;
+    return { username: session.username };
+  } catch {
     return null;
   }
-  return { username: session.username };
 }
 
-function destroySession(token) {
-  if (token) sessions.delete(token);
+function destroySession() {
+  // Stateless sessions are invalidated in the browser by clearing the HttpOnly cookie.
+  // Rotating ADMIN_PASSWORD_HASH invalidates all previously issued sessions.
 }
 
 function parseCookies(header = '') {
