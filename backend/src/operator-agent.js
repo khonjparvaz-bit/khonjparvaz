@@ -82,14 +82,17 @@ async function isHumanVerificationRequired(page) {
 }
 
 async function refreshHumanVerification(session) {
+  // Inspection must never acquire or release the login submission lock.
+  if (session.loginPending) return;
   if (await isHumanVerificationRequired(session.page)) {
     session.state = 'needs_human';
     session.message = 'تأیید انسانی لازم است؛ CAPTCHA یا OTP را مدیر در همین صفحه تکمیل کند.';
     return;
   }
   if (session.state === 'needs_human') {
-    session.state = 'running';
-    session.message = 'صفحه پس از اقدام مدیر دوباره بررسی شد؛ وضعیت حساب را مدیر تأیید کند.';
+    const loginVisible = await session.page.locator('input[type="password"]').first().isVisible().catch(() => false);
+    session.state = loginVisible ? 'awaiting_login' : 'running';
+    session.message = loginVisible ? 'فرم ورود آماده است؛ اطلاعات را وارد کنید.' : 'صفحه پس از تأیید انسانی آماده بررسی است.';
   }
 }
 
@@ -107,14 +110,14 @@ function safeStatus(session) {
     id: session.id,
     supplier: session.supplier,
     state: session.state,
-    url: session.url || null,
+    url: session.url ? (() => { try { const u = new URL(session.url); return u.origin + u.pathname; } catch { return null; } })() : null,
     title: session.title || null,
     message: session.message,
     startedAt: session.startedAt
   };
 }
 
-async function startSupplierSession({ supplier, username, password }, options = {}) {
+async function startSupplierSession({ supplier }, options = {}) {
   if (process.env.OPERATOR_BROWSER_ENABLED !== 'true') {
     throw new Error('اپراتور مرورگر هنوز روی سرور فعال نشده است.');
   }
@@ -123,17 +126,11 @@ async function startSupplierSession({ supplier, username, password }, options = 
   let browser;
   let context;
   let session;
-  let userField;
-  let passwordField;
   try {
     await pruneSessions();
     if (sessions.size >= MAX_SESSIONS) throw new Error('حداکثر ' + MAX_SESSIONS + ' نشست مرورگر هم‌زمان مجاز است.');
     const config = SUPPLIERS[supplier];
     if (!config) throw new Error('تأمین‌کننده ناشناخته است.');
-    if (typeof username !== 'string' || !username.trim() ||
-        typeof password !== 'string' || !password) {
-      throw new Error('نام کاربری و رمز عبور الزامی است.');
-    }
 
     const id = require('node:crypto').randomUUID();
     session = { id, supplier, browser: null, context: null, page: null, state: 'starting',
@@ -173,32 +170,15 @@ async function startSupplierSession({ supplier, username, password }, options = 
     }
 
     await page.goto(config.loginUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
-    passwordField = page.locator('input[type="password"]').first();
-    await passwordField.waitFor({ state: 'visible', timeout: 12000 });
-    userField = page.locator(
-      'input:not([type="password"]):not([type="hidden"]):not([type="submit"]):not([type="button"])'
-    ).filter({ visible: true }).first();
-    await userField.fill(username, { timeout: 5000 });
-    await passwordField.fill(password, { timeout: 5000 });
-
-    // Submit only a conventional login form. CAPTCHA/OTP are never bypassed.
-    const submit = page.locator(
-      'button[type="submit"], input[type="submit"], button:has-text("ورود"), button:has-text("Login")'
-    ).first();
-    if (await submit.count()) {
-      await submit.click({ timeout: 5000 }).catch(() => {});
-      await page.waitForTimeout(2500);
-      await passwordField.fill('').catch(() => {});
-      await userField.fill('').catch(() => {});
-    }
-    session.url = page.url();
+    assertSupplierOrigin(session);
+    session.url = new URL(page.url()).origin + new URL(page.url()).pathname;
     session.title = await page.title().catch(() => '');
     if (await isHumanVerificationRequired(page)) {
       session.state = 'needs_human';
       session.message = 'تأیید انسانی لازم است؛ CAPTCHA یا OTP را مدیر در همین صفحه تکمیل کند.';
     } else {
-      session.state = 'running';
-      session.message = 'درخواست ورود فرستاده شد؛ وضعیت حساب را مدیر بررسی کند.';
+      session.state = 'awaiting_login';
+      session.message = 'صفحه ورود تأمین‌کننده باز شد؛ برای ورود، اطلاعات را وارد و فرم را ارسال کنید.';
     }
     return safeStatus(session);
   } catch (error) {
@@ -213,19 +193,78 @@ async function startSupplierSession({ supplier, username, password }, options = 
       if (browser) await browser.close().catch(() => {});
       throw new Error(error.message || 'مرورگر تأمین‌کننده اجرا نشد؛ تنظیمات سرور را بررسی کنید.');
     }
-    await passwordField?.fill('').catch(() => {});
-    await userField?.fill('').catch(() => {});
     session.state = 'needs_attention';
     session.url = session.page?.url?.() || null;
     session.title = await session.page?.title?.().catch(() => '') || '';
     session.message = 'ورود خودکار با ساختار فعلی صفحه کامل نشد؛ بررسی انسانی لازم است.';
     return safeStatus(session);
   } finally {
-    await passwordField?.fill('').catch(() => {});
-    await userField?.fill('').catch(() => {});
-    username = '';
-    password = '';
     startInProgress = false;
+  }
+}
+
+// The authenticated administrator explicitly submits the supplier's normal login form.
+// Credentials exist only for this request and are never included in status or logs.
+async function submitSupplierLogin(id, credentials) {
+  // Acquire synchronously before any await, including session pruning and page inspection.
+  const session = sessions.get(id);
+  if (!session || !session.page || session.cancelRequested) throw new Error('نشست فعال پیدا نشد.');
+  if (session.loginPending) throw new Error('درخواست ورود دیگری در حال انجام است.');
+  session.loginPending = true;
+  let userField, passwordField;
+  try {
+    await pruneSessions();
+    if (sessions.get(id) !== session || session.cancelRequested) throw new Error('نشست فعال پیدا نشد.');
+    if (session.state !== 'awaiting_login') throw new Error('نشست برای ارسال فرم ورود آماده نیست.');
+    if (!credentials || typeof credentials.username !== 'string' || !credentials.username.trim() ||
+        credentials.username.length > 256 || typeof credentials.password !== 'string' ||
+        !credentials.password || credentials.password.length > 500) throw new Error('اطلاعات ورود معتبر نیست.');
+    assertSupplierOrigin(session);
+    if (await isHumanVerificationRequired(session.page)) {
+      session.state = 'needs_human';
+      session.message = 'تأیید انسانی لازم است؛ CAPTCHA یا OTP را مدیر تکمیل کند.';
+      return safeStatus(session);
+    }
+    const page = session.page;
+    passwordField = page.locator('input[type="password"]').first();
+    await passwordField.waitFor({ state: 'visible', timeout: 12000 });
+    userField = page.locator('input:not([type="password"]):not([type="hidden"]):not([type="submit"]):not([type="button"])')
+      .filter({ visible: true }).first();
+    const submit = page.locator('button[type="submit"], input[type="submit"], button:has-text("ورود"), button:has-text("Login")').first();
+    if (!await submit.count()) throw new Error('فرم ورود پیدا نشد.');
+    const label = await submit.evaluate(el => [el.innerText, el.value, el.getAttribute('aria-label'), el.getAttribute('title')].filter(Boolean).join(' '));
+    if (!/(?:ورود|log\s?in|sign\s?in)/i.test(label) || isTransactionAction(label))
+      throw new Error('دکمه ورود قابل تأیید نیست.');
+    assertSupplierOrigin(session);
+    await userField.fill(credentials.username, { timeout: 5000 });
+    await passwordField.fill(credentials.password, { timeout: 5000 });
+    assertSupplierOrigin(session);
+    await submit.click({ timeout: 8000 });
+    await page.waitForTimeout(1500);
+    assertSupplierOrigin(session);
+    if (await isHumanVerificationRequired(page)) {
+      session.state = 'needs_human';
+      session.message = 'تأیید انسانی لازم است؛ CAPTCHA یا OTP را مدیر تکمیل کند.';
+    } else if (await passwordField.isVisible()) {
+      session.state = 'awaiting_login';
+      session.message = 'فرم ورود همچنان نمایش داده می‌شود؛ پیام سایت و اطلاعات ورود را بررسی کنید.';
+    } else {
+      session.state = 'running';
+      session.message = 'فرم ورود ارسال شد؛ تصویر صفحه را برای بررسی نتیجه تازه‌سازی کنید.';
+    }
+    session.url = new URL(page.url()).origin + new URL(page.url()).pathname;
+    session.title = await page.title().catch(() => '');
+    return safeStatus(session);
+  } catch (error) {
+    if (!passwordField) throw error;
+    session.state = 'awaiting_login';
+    session.message = 'ارسال فرم ورود کامل نشد؛ تصویر صفحه را بررسی کنید.';
+    throw new Error(session.message);
+  } finally {
+    if (passwordField) await passwordField.fill('', { timeout: 1000 }).catch(() => {});
+    if (userField) await userField.fill('', { timeout: 1000 }).catch(() => {});
+    if (credentials && typeof credentials === 'object') { credentials.username = ''; credentials.password = ''; }
+    session.loginPending = false;
   }
 }
 
@@ -271,7 +310,7 @@ async function inspectOperatorSession(id) {
       label: el.labels?.[0]?.innerText || ''
     }))
   })).catch(() => ({ title: '', text: '', inputs: [] }));
-  const screenshot = await session.page.screenshot({ type: 'jpeg', quality: 55, fullPage: false }).catch(() => null);
+  const screenshot = await session.page.screenshot({ type: 'jpeg', quality: 55, fullPage: false, mask: [session.page.locator('input,textarea')] }).catch(() => null);
   return { ...safeStatus(session), ...details, screenshot: screenshot ? screenshot.toString('base64') : null };
 }
 
@@ -340,5 +379,5 @@ async function stopActiveOperatorSession() {
 }
 
 module.exports = { SUPPLIERS, hasHumanVerificationText, isTransactionAction, isSafeClickLabel,
-  startSupplierSession, getOperatorSession, getActiveOperatorSession, inspectOperatorSession,
+  startSupplierSession, submitSupplierLogin, getOperatorSession, getActiveOperatorSession, inspectOperatorSession,
   inspectActiveOperatorSession, performOperatorAction, stopOperatorSession, stopActiveOperatorSession };

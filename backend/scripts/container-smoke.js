@@ -79,9 +79,19 @@ async function main() {
         active: true,
         id: 'local-test-session-' + startCount,
         supplier: 'parto',
-        state: 'running',
+        state: 'awaiting_login',
         message: 'test-only operator session started'
       };
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(activeSession) });
+    });
+
+    let loginRequests = 0;
+    await page.route('**/api/admin/operator/*/login', async route => {
+      loginRequests++;
+      const body = route.request().postDataJSON();
+      assert.equal(body.username, 'fake-test-user');
+      assert.equal(body.password, 'fake-test-password');
+      activeSession = { ...activeSession, state: 'running', message: 'test-only login submitted' };
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(activeSession) });
     });
 
@@ -96,24 +106,28 @@ async function main() {
     await firstStartSeen;
     assert.equal(await page.locator('#op-start').isEnabled(), false, 'start button stays disabled while request is pending');
     assert.match(await page.locator('#op-message').innerText(), /درخواست به سرور ارسال شد/);
-    assert.equal(await page.locator('#op-password').inputValue(), '', 'password field clears immediately');
     assert.equal(firstStartRequest.method(), 'POST');
     assert.equal(new URL(firstStartRequest.url()).pathname, '/api/admin/operator/start');
     const requestBody = firstStartRequest.postDataJSON();
     assert.equal(requestBody.supplier, 'parto');
-    assert.equal(requestBody.username, 'fake-test-user');
-    assert.equal(requestBody.password, 'fake-test-password');
+    assert.deepEqual(requestBody, { supplier: 'parto' }, 'opening a session sends no credentials');
     assert.match(firstStartRequest.headers().cookie || '', /kp_admin_session=smoke-test-session/);
 
     releaseFirstStart();
     await firstClick;
+    await page.waitForFunction(() => document.querySelector('#op-stop').disabled === false);
     assert.equal(await page.locator('#op-stop').isEnabled(), true);
+    await page.locator('#op-password').fill('fake-test-password');
+    await page.locator('#op-login').click();
+    await page.waitForFunction(() => document.querySelector('#op-message').textContent.includes('test-only login submitted'));
+    assert.equal(loginRequests, 1);
+    assert.equal(await page.locator('#op-password').inputValue(), '');
 
     // A full page refresh loses all JavaScript memory; the mocked server status restores the session.
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => document.querySelector('#op-stop').disabled === false);
     assert.equal(await page.locator('#op-start').isEnabled(), false);
-    assert.match(await page.locator('#op-message').innerText(), /test-only operator session started/);
+    assert.match(await page.locator('#op-message').innerText(), /test-only login submitted/);
 
     await page.locator('#op-inspect').click();
     await page.waitForFunction(() => document.querySelector('#op-message').textContent.includes('test session inspected after refresh'));
@@ -141,7 +155,6 @@ async function main() {
     await page.locator('#op-password').fill('fake-test-password');
     await page.locator('#op-start').click();
     await page.waitForFunction(() => document.querySelector('#op-message').textContent.includes('ارتباط شروع نشست قطع شد'));
-    assert.equal(await page.locator('#op-password').inputValue(), '', 'password field clears after network failure');
     assert.equal(await page.locator('#op-start').isEnabled(), true, 'start button is re-enabled after network failure');
 
     // Customer search uses only mocked inventory in this browser test.
