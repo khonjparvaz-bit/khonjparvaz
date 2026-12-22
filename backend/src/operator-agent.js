@@ -519,8 +519,23 @@ async function setSupplierDate(page, field, dateValue, readFields, locatorFor) {
       return { clicked: true, method: 'iso-attribute' };
     }
     const sample = normalize(root.innerText || root.textContent).slice(0, 500);
+    const visibleHints = allVisible.map(el => {
+      const text = normalize(el.innerText || el.textContent);
+      const attrs = ['aria-label','title','datetime','data-date','data-value','data-month','data-year']
+        .map(name => el.getAttribute(name)).filter(Boolean).join(' ');
+      return { tag: el.tagName.toLowerCase(), cls: String(el.className || '').slice(0,100),
+        text: text.slice(0,100), attrs: normalize(attrs).slice(0,160) };
+    }).filter(x => (x.text + ' ' + x.attrs).length > 0 &&
+      (x.text.includes(pMonth) || x.text.includes(pYear) || x.attrs.includes(pMonth) ||
+       x.attrs.includes(pYear) || /month|year|calendar|datepicker|date-picker|header|title/i.test(x.cls)))
+      .slice(0,25);
+    const rootAncestors = [];
+    for (let el = root; el && rootAncestors.length < 5; el = el.parentElement) {
+      rootAncestors.push({ tag: el.tagName.toLowerCase(), cls: String(el.className || '').slice(0,160),
+        text: normalize(el.innerText || el.textContent).slice(0,300) });
+    }
     return { clicked: false, monthVisible, expected: { day:pDay, month:pMonth, year:pYear, monthNum },
-      calendarText: sample, candidates: candidates.length };
+      calendarText: sample, candidates: candidates.length, visibleHints, rootAncestors };
   }, { dateValue }).catch(error => ({ clicked: false, error: String(error) }));
 
   if (!selected.clicked) {
