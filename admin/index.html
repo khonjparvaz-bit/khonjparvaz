@@ -29,6 +29,10 @@
     .operator{margin-top:18px;border:1px solid #dce6ef;border-radius:14px;padding:18px;background:#fbfdff}
     .operator-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
     .operator input,.operator select{width:100%;padding:11px;border:1px solid #d5dee8;border-radius:8px;background:#fff}
+    .jalali-picker{position:relative}.jalali-picker>input[type=text]{cursor:pointer;background:#fff}
+    .jalali-pop{position:absolute;z-index:40;top:calc(100% + 6px);right:0;width:290px;max-width:90vw;background:#fff;border:1px solid #d5dee8;border-radius:12px;box-shadow:0 12px 32px #102a4326;padding:12px}.jalali-pop[hidden]{display:none}
+    .jalali-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}.jalali-head button,.jalali-days button{width:auto;margin:0;padding:8px;border-radius:8px}.jalali-head button{background:#edf3f7;color:#172b4d}
+    .jalali-week,.jalali-days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}.jalali-week{font-size:11px;color:#718096;margin-bottom:6px}.jalali-days button{background:#f5f8fb;color:#172b4d;font-weight:500}.jalali-days button:disabled{opacity:.25;cursor:not-allowed}.jalali-days button.selected{background:#087e8b;color:#fff}
     .airport-field{position:relative}
     .airport-suggestions{position:absolute;z-index:20;top:100%;right:0;left:0;max-height:230px;overflow:auto;background:#fff;border:1px solid #cbd5e1;border-radius:9px;box-shadow:0 8px 24px #102a4320}
     .airport-suggestions button{display:block;width:100%;margin:0;padding:10px 12px;text-align:right;background:#fff;color:#172b4d;border-radius:0;font-weight:400;border-bottom:1px solid #edf1f5}
@@ -94,10 +98,10 @@
             <label>نوع مسیر<select id="ali-route"><option value="domestic">داخلی</option><option value="international">خارجی</option></select></label>
             <label>مبدأ<input id="ali-origin" list="ali-airports" placeholder="نام شهر یا فرودگاه را تایپ کنید؛ مثلاً شیراز" autocomplete="off" required></label>
             <label>مقصد<input id="ali-destination" list="ali-airports" placeholder="نام شهر یا فرودگاه را تایپ کنید؛ مثلاً تهران" autocomplete="off" required></label>
-            <label>تاریخ رفت<input id="ali-date" type="date" lang="fa-IR" dir="ltr" required></label>
+            <label>تاریخ رفت<div class="jalali-picker"><input id="ali-date-display" type="text" placeholder="۱۴۰۵/۰۱/۰۱" readonly required><input id="ali-date" type="hidden" required><div class="jalali-pop" id="ali-date-pop" hidden></div></div></label>
             <label>تعداد مسافر<input id="ali-passengers" type="number" min="1" max="9" value="1"></label>
             <label>نوع سفر<select id="ali-trip"><option value="one">یک‌طرفه</option><option value="round">رفت‌وبرگشت</option></select></label>
-            <label id="ali-return-wrap" hidden>تاریخ برگشت<input id="ali-return" type="date" lang="fa-IR" dir="ltr"></label>
+            <label id="ali-return-wrap" hidden>تاریخ برگشت<div class="jalali-picker"><input id="ali-return-display" type="text" placeholder="۱۴۰۵/۰۱/۰۱" readonly><input id="ali-return" type="hidden"><div class="jalali-pop" id="ali-return-pop" hidden></div></div></label>
           </div>
           <datalist id="ali-airports">\n            <option value="تهران"></option>\n            <option value="تهران - فرودگاه مهرآباد (THR)"></option>\n            <option value="تهران - فرودگاه امام خمینی (IKA)"></option>\n            <option value="تبریز"></option>\n            <option value="تبریز - فرودگاه شهید مدنی (TBZ)"></option>\n            <option value="تربت حیدریه"></option>\n            <option value="شیراز"></option>\n            <option value="شیراز - فرودگاه شهید دستغیب (SYZ)"></option>\n            <option value="شهرکرد"></option>\n            <option value="شهرکرد - فرودگاه (CQD)"></option>\n            <option value="مشهد"></option>\n            <option value="مشهد - فرودگاه شهید هاشمی‌نژاد (MHD)"></option>\n            <option value="اصفهان"></option>\n            <option value="اصفهان - فرودگاه شهید بهشتی (IFN)"></option>\n            <option value="اهواز"></option>\n            <option value="اهواز - فرودگاه بین‌المللی (AWZ)"></option>\n            <option value="ارومیه"></option>\n            <option value="ارومیه - فرودگاه (OMH)"></option>\n            <option value="اردبیل"></option>\n            <option value="اردبیل - فرودگاه (ADU)"></option>\n            <option value="بندرعباس"></option>\n            <option value="بندرعباس - فرودگاه (BND)"></option>\n            <option value="بوشهر"></option>\n            <option value="بوشهر - فرودگاه (BUZ)"></option>\n            <option value="رشت"></option>\n            <option value="رشت - فرودگاه سردار جنگل (RAS)"></option>\n            <option value="یزد"></option>\n            <option value="یزد - فرودگاه شهید صدوقی (AZD)"></option>\n            <option value="کرمان"></option>\n            <option value="کرمان - فرودگاه (KER)"></option>\n            <option value="کرمانشاه"></option>\n            <option value="کرمانشاه - فرودگاه (KSH)"></option>\n            <option value="زاهدان"></option>\n            <option value="زاهدان - فرودگاه (ZAH)"></option>\n            <option value="سنندج"></option>\n            <option value="سنندج - فرودگاه (SDG)"></option>\n            <option value="کیش"></option>\n            <option value="کیش - فرودگاه (KIH)"></option>\n            <option value="قشم"></option>\n            <option value="قشم - فرودگاه دیرستان (GSM)"></option>\n            <option value="گرگان"></option>\n            <option value="گرگان - فرودگاه (GBT)"></option>\n            <option value="همدان"></option>\n            <option value="همدان - فرودگاه (HDM)"></option>\n            <option value="خرم‌آباد"></option>\n            <option value="خرم‌آباد - فرودگاه (KHD)"></option>\n            <option value="آبادان"></option>\n            <option value="آبادان - فرودگاه (ABD)"></option>\n            <option value="بیرجند"></option>\n            <option value="بیرجند - فرودگاه (XBJ)"></option>\n            <option value="ایلام"></option>\n            <option value="ایلام - فرودگاه (IIL)"></option>\n            <option value="ساری"></option>\n            <option value="ساری - فرودگاه دشت‌ناز (SRY)"></option>\n            <option value="دبی"></option>\n            <option value="استانبول"></option>\n            <option value="دوحه"></option>\n            <option value="نجف"></option>\n            <option value="باکو"></option>\n            <option value="ایروان"></option>\n            <option value="تفلیس"></option>\n            <option value="مسقط"></option>\n            <option value="دهلی"></option>\n            <option value="پکن"></option>\n          </datalist>
           <small class="muted">مبدأ و مقصد خالی هستند؛ با تایپ نام شهر یا فرودگاه، پیشنهادهای مرتبط نمایش داده می‌شوند. برای شهرهای دیگر نیز نام را وارد کنید؛ پیشنهادهای خود علی‌بابا هنگام جست‌وجو بررسی می‌شوند.</small>
@@ -564,20 +568,47 @@
     attachAirportAutocomplete(document.getElementById('ali-origin'));
     attachAirportAutocomplete(document.getElementById('ali-destination'));
 
-    const departureDateInput = document.getElementById('ali-date');
-    const returnDateInput = document.getElementById('ali-return');
-    const localDateISO = (date = new Date()) => {
-      const year = date.getFullYear();
-      const month = String(date.getMonth() + 1).padStart(2, '0');
-      const day = String(date.getDate()).padStart(2, '0');
-      return year + '-' + month + '-' + day;
-    };
-    departureDateInput.min = localDateISO();
-    returnDateInput.min = departureDateInput.value || departureDateInput.min;
-    departureDateInput.addEventListener('change', () => {
-      returnDateInput.min = departureDateInput.value || departureDateInput.min;
-      if (returnDateInput.value && returnDateInput.value < returnDateInput.min) returnDateInput.value = '';
-    });
+
+    // Persian Jalali calendar; ISO Gregorian value is retained for the supplier API.
+    const departureDateInput=document.getElementById('ali-date');
+    const returnDateInput=document.getElementById('ali-return');
+    const departureDisplay=document.getElementById('ali-date-display');
+    const returnDisplay=document.getElementById('ali-return-display');
+    const jalaliMonths=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
+    const jalaliFmt=new Intl.DateTimeFormat('en-US-u-ca-persian',{year:'numeric',month:'numeric',day:'numeric',timeZone:'UTC'});
+    const isoDate=d=>d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0');
+    const dateOf=s=>{const a=s.split('-').map(Number);return new Date(Date.UTC(a[0],a[1]-1,a[2],12));};
+    function jParts(d){const p={};jalaliFmt.formatToParts(d).forEach(x=>{if(x.type!=='literal')p[x.type]=Number(x.value)});return {y:p.year,m:p.month,d:p.day};}
+    function jLabel(iso){if(!iso)return '';const p=jParts(dateOf(iso));return p.y+'/'+String(p.m).padStart(2,'0')+'/'+String(p.d).padStart(2,'0');}
+    function jDates(y,m){const out=[],base=Date.UTC(y+621,0,1,12);for(let i=-100;i<370;i++){const d=new Date(base+i*86400000),p=jParts(d);if(p.y===y&&p.m===m)out.push({iso:isoDate(d),day:p.d,wd:(d.getUTCDay()+1)%7});}return out;}
+    function jShift(y,m,n){const v=y*12+m-1+n;return {y:Math.floor(v/12),m:(v%12+12)%12+1};}
+    function jPicker(display,hidden,pop,minFn){
+      let view=jParts(new Date());
+      const close=()=>pop.hidden=true;
+      const render=()=>{
+        const days=jDates(view.y,view.m),min=minFn();pop.replaceChildren();
+        const head=document.createElement('div');head.className='jalali-head';
+        const prev=document.createElement('button');prev.type='button';prev.textContent='ماه قبل';
+        const title=document.createElement('b');title.textContent=jalaliMonths[view.m-1]+' '+view.y;
+        const next=document.createElement('button');next.type='button';next.textContent='ماه بعد';
+        prev.onclick=()=>{view=jShift(view.y,view.m,-1);render()};next.onclick=()=>{view=jShift(view.y,view.m,1);render()};
+        head.append(prev,title,next);pop.append(head);
+        const week=document.createElement('div');week.className='jalali-week';
+        ['ش','ی','د','س','چ','پ','ج'].forEach(v=>{const e=document.createElement('span');e.textContent=v;week.append(e)});pop.append(week);
+        const grid=document.createElement('div');grid.className='jalali-days';
+        for(let i=0;i<(days[0]?.wd||0);i++)grid.append(document.createElement('span'));
+        days.forEach(x=>{const b=document.createElement('button');b.type='button';b.textContent=x.day;b.disabled=!!min&&x.iso<min;if(x.iso===hidden.value)b.className='selected';b.onclick=()=>{hidden.value=x.iso;display.value=jLabel(x.iso);hidden.dispatchEvent(new Event('change',{bubbles:true}));close()};grid.append(b)});
+        pop.append(grid);
+      };
+      display.addEventListener('click',()=>{view=hidden.value?jParts(dateOf(hidden.value)):jParts(new Date());render();pop.hidden=!pop.hidden});
+      document.addEventListener('click',e=>{if(!pop.parentElement.contains(e.target))close()});
+      return ()=>{if(!pop.hidden)render()};
+    }
+    const minDeparture=(()=>{const d=new Date(),y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');return y+'-'+m+'-'+day})();
+    const refreshReturn=jPicker(returnDisplay,returnDateInput,document.getElementById('ali-return-pop'),()=>departureDateInput.value||minDeparture);
+    jPicker(departureDisplay,departureDateInput,document.getElementById('ali-date-pop'),()=>minDeparture);
+    departureDateInput.value=minDeparture;departureDisplay.value=jLabel(minDeparture);
+    departureDateInput.addEventListener('change',()=>{if(returnDateInput.value&&returnDateInput.value<=departureDateInput.value){returnDateInput.value='';returnDisplay.value=''}refreshReturn()});
     document.getElementById('ali-trip').addEventListener('change', () => {
       const isRound = document.getElementById('ali-trip').value === 'round';
       document.getElementById('ali-return-wrap').hidden = !isRound;
