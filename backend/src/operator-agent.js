@@ -616,7 +616,7 @@ async function searchAlibabaFlights(query) {
       const primary = [el.name, el.id, el.placeholder, el.getAttribute('aria-label'), labels, labelledBy]
         .filter(Boolean).join(' ');
       return { domIndex, tag: el.tagName.toLowerCase(), type: el.type || '', value: el.value || '',
-        visible: Boolean(el.getClientRects().length), disabled: el.disabled,
+        visible: Boolean(el.getClientRects().length), disabled: el.disabled, readonly: Boolean(el.readOnly || el.hasAttribute('readonly')),
         text: [primary, rootText, rootText ? '' : parentText].filter(Boolean).join(' ').toLowerCase() };
     }));
   const getRouteFields = fields => {
@@ -711,11 +711,19 @@ async function searchAlibabaFlights(query) {
   }
 
   fields = await readFields();
-  const passenger = findField(fields, /مسافر|passenger|adult/, -1);
+  const passenger = fields.find(f => f.visible && !f.disabled && !f.readonly &&
+    /مسافر|passenger|adult/.test(f.text));
   if (passenger && query.passengers) {
     const p = locatorFor(passenger);
-    if (passenger.tag === 'select') await p.selectOption(String(query.passengers), { timeout: 4000 });
-    else if (passenger.type === 'number' || passenger.type === 'text') await p.fill(String(query.passengers), { timeout: 4000 });
+    // Re-check the live element immediately before interaction: Alibaba can
+    // re-render controls and expose readonly display inputs for passenger count.
+    const editable = await p.evaluate(el => !el.disabled && !el.readOnly &&
+      !el.hasAttribute('readonly') && ['number','text'].includes(el.type) ||
+      (!el.disabled && el.tagName === 'SELECT')).catch(() => false);
+    if (editable) {
+      if (passenger.tag === 'select') await p.selectOption(String(query.passengers), { timeout: 4000 });
+      else await p.fill(String(query.passengers), { timeout: 4000 });
+    }
   }
 
   const searchButtons = page.locator('button:visible,input[type="submit"]:visible,[role="button"]:visible');
