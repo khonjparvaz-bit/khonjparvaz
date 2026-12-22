@@ -257,13 +257,21 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && pathName === '/api/admin/alibaba/flights/search') {
     try {
       const body = await readJson(req);
-      const validDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-        Number.isFinite(Date.parse(value + 'T00:00:00Z'));
+      const validDate = value => {
+        if (typeof value !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+        const parsed = new Date(value + 'T00:00:00Z');
+        return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+      };
+      const departure = validDate(body?.departureDate) ? body.departureDate : '';
+      const returning = validDate(body?.returnDate) ? body.returnDate : '';
       if (!body || typeof body.origin !== 'string' || typeof body.destination !== 'string' ||
-          !body.origin.trim() || !body.destination.trim() || body.origin.length > 80 || body.destination.length > 80 ||
-          !validDate(body.departureDate) || !Number.isInteger(body.passengers) || body.passengers < 1 || body.passengers > 9 ||
+          !body.origin.trim() || !body.destination.trim() ||
+          body.origin.trim().toLocaleLowerCase() === body.destination.trim().toLocaleLowerCase() ||
+          body.origin.length > 80 || body.destination.length > 80 ||
+          !departure || !Number.isInteger(body.passengers) || body.passengers < 1 || body.passengers > 9 ||
           !['domestic','international'].includes(body.routeType) ||
-          (body.tripType === 'round' && !validDate(body.returnDate))) {
+          !['one','round'].includes(body.tripType) ||
+          (body.tripType === 'round' && (!returning || returning <= departure))) {
         return send(res, 400, { error: 'اطلاعات جست‌وجوی پرواز معتبر نیست.' });
       }
       const result = await searchAlibabaFlights(body);
