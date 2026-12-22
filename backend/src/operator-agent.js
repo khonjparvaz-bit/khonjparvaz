@@ -412,6 +412,76 @@ async function stopActiveOperatorSession() {
   return stopped;
 }
 
-module.exports = { SUPPLIERS, hasHumanVerificationText, isTransactionAction, isSafeClickLabel,
+
+async function searchAlibabaFlights(query) {
+  await pruneSessions();
+  const session = [...sessions.values()].find(item => item.supplier === 'alibaba' && item.state === 'running');
+  if (!session || !session.page || session.cancelRequested) throw new Error('نشست فعال علی‌بابا پیدا نشد؛ ابتدا اتصال علی‌بابا را برقرار کنید.');
+  assertSupplierOrigin(session);
+  if (await isHumanVerificationRequired(session.page)) {
+    session.state = 'needs_human';
+    session.message = 'تأیید انسانی لازم است؛ مدیر باید CAPTCHA یا OTP را در همان صفحه تکمیل کند.';
+    throw new Error(session.message);
+  }
+  const page = session.page;
+  const fields = await page.evaluate(() => Array.from(document.querySelectorAll('input,select,textarea'))
+    .filter(el => el.getClientRects().length && !el.disabled && el.type !== 'hidden')
+    .map((el, index) => ({ index, tag: el.tagName.toLowerCase(), type: el.type || '',
+      text: [el.name, el.id, el.placeholder, el.getAttribute('aria-label'),
+        el.labels?.[0]?.innerText].filter(Boolean).join(' ').toLowerCase() })));
+  const find = pattern => fields.find(field => pattern.test(field.text));
+  const assignments = [
+    [find(/مبدأ|مبدا|origin|from|departure.?city/), query.origin],
+    [find(/مقصد|destination|to.?city/), query.destination],
+    [find(/تاریخ.*رفت|رفت.*تاریخ|departure.?date|start.?date/), query.departureDate],
+    [find(/تاریخ.*برگشت|برگشت.*تاریخ|return.?date/), query.returnDate]
+  ];
+  for (const [field, value] of assignments) {
+    if (!field || !value) continue;
+    const locator = page.locator('input,select,textarea').filter({ visible: true }).nth(field.index);
+    if (field.tag === 'select') await locator.selectOption({ label: value }).catch(() => locator.selectOption(value).catch(() => {}));
+    else await locator.fill(value, { timeout: 5000 }).catch(() => {});
+  }
+  const passenger = find(/مسافر|passenger|adult/);
+  if (passenger && query.passengers) {
+    const locator = page.locator('input,select,textarea').filter({ visible: true }).nth(passenger.index);
+    if (passenger.tag === 'select') await locator.selectOption(String(query.passengers)).catch(() => {});
+    else await locator.fill(String(query.passengers)).catch(() => {});
+  }
+  const searchButtons = page.locator('button:visible, input[type="submit"]:visible, [role="button"]:visible');
+  let clicked = false;
+  for (let i = 0; i < await searchButtons.count(); i++) {
+    const button = searchButtons.nth(i);
+    const label = await button.evaluate(el => [el.innerText, el.value, el.getAttribute('aria-label'), el.title].filter(Boolean).join(' ')).catch(() => '');
+    if (/(جست.?وجو|جستجو|search)/i.test(label) && !isTransactionAction(label)) {
+      await button.click({ timeout: 8000 });
+      clicked = true;
+      break;
+    }
+  }
+  if (!clicked) throw new Error('دکمه جست‌وجوی پرواز در صفحه قابل مشاهده پیدا نشد. صفحه را بررسی کنید.');
+  await page.waitForLoadState('domcontentloaded', { timeout: 12000 }).catch(() => {});
+  await page.waitForTimeout(1800);
+  assertSupplierOrigin(session);
+  if (await isHumanVerificationRequired(page)) {
+    session.state = 'needs_human';
+    throw new Error('علی‌بابا تأیید انسانی درخواست کرده است؛ جست‌وجو متوقف شد.');
+  }
+  const visible = await page.evaluate(() => {
+    const clean = value => String(value || '').replace(/\\s+/g, ' ').trim();
+    const text = clean(document.body?.innerText).slice(0, 30000);
+    const blocks = Array.from(document.querySelectorAll('tr,[class*="flight"],[class*="Flight"],[class*="result"],[class*="Result"]'))
+      .filter(el => el.getClientRects().length)
+      .map(el => clean(el.innerText)).filter(value => value.length > 35 && value.length < 1800)
+      .filter((value, index, all) => all.indexOf(value) === index).slice(0, 80);
+    return { title: document.title, text, blocks };
+  });
+  session.url = page.url();
+  session.title = visible.title;
+  return { supplier: 'alibaba', live: true, searchedAt: new Date().toISOString(),
+    resultText: visible.text, resultBlocks: visible.blocks, url: new URL(page.url()).origin + new URL(page.url()).pathname };
+}
+
+module.exports = { searchAlibabaFlights, SUPPLIERS, hasHumanVerificationText, isTransactionAction, isSafeClickLabel,
   startSupplierSession, submitSupplierLogin, getOperatorSession, getActiveOperatorSession, inspectOperatorSession,
   inspectActiveOperatorSession, performOperatorAction, stopOperatorSession, stopActiveOperatorSession };
