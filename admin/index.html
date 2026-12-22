@@ -101,6 +101,7 @@
             <label>نوع عملیات<select id="op-action"><option value="fill">واردکردن متن</option><option value="click">کلیک</option><option value="press">فشردن کلید مجاز</option></select></label>
           </div>
           <button id="op-do" class="secondary" type="button" disabled>اجرای اقدام دستی</button>
+          <button id="op-dismiss-notice" class="secondary" type="button" disabled>آماده‌سازی کلیک روی «متوجه شدم»</button>
           <small>اقدام دستی فقط روی صفحه فعلی دامنه تأمین‌کننده انجام می‌شود. هیچ CAPTCHA یا سازوکار امنیتی دور زده نمی‌شود. فعلاً جست‌وجوی خودکار پرواز و استخراج قیمت هر سایت هنوز تکمیل نشده است.</small>
           <div class="operator-output"><div><b>تصویر صفحه تأمین‌کننده</b><div><img id="op-shot" alt="تصویر مرورگر تأمین‌کننده" hidden></div></div><div><b>متن و فیلدهای قابل مشاهده</b><pre id="op-details">هنوز تصویری دریافت نشده است.</pre></div></div>
         </section>
@@ -249,6 +250,7 @@
       operatorInspectButton.disabled = !active;
       operatorStopButton.disabled = !active;
       operatorActionButton.disabled = !active;
+      document.getElementById('op-dismiss-notice').disabled = !active;
     }
 
     function resetOperatorUi(message) {
@@ -422,6 +424,13 @@
       } finally {
         updateOperatorControls();
       }
+    });
+
+    document.getElementById('op-dismiss-notice').addEventListener('click', () => {
+      document.getElementById('op-action').value = 'click';
+      document.getElementById('op-selector').value = 'button:has-text("متوجه شدم")';
+      document.getElementById('op-value').value = '';
+      opMessage.textContent = 'انتخابگر دکمه آماده شد؛ برای اجرای آن، دکمه «اجرای اقدام دستی» را بزنید.';
     });
 
     operatorActionButton.addEventListener('click', async () => {
