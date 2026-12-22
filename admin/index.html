@@ -580,7 +580,7 @@
     const isoDate=d=>d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0');
     const dateOf=s=>{const a=s.split('-').map(Number);return new Date(Date.UTC(a[0],a[1]-1,a[2],12));};
     function jParts(d){const p={};jalaliFmt.formatToParts(d).forEach(x=>{if(x.type!=='literal')p[x.type]=Number(x.value)});return {y:p.year,m:p.month,d:p.day};}
-    const faDigits=value=>String(value).replace(/\\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+    const faDigits=value=>String(value).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
     function jLabel(iso){if(!iso)return '';const p=jParts(dateOf(iso));return faDigits(p.y+'/'+String(p.m).padStart(2,'0')+'/'+String(p.d).padStart(2,'0'));}
     function gLabel(iso){if(!iso)return '';const p=iso.split('-');return p[0]+'/'+p[1]+'/'+p[2];}
     function dualDateLabel(iso){return iso?jLabel(iso)+'  |  '+gLabel(iso):'';}
