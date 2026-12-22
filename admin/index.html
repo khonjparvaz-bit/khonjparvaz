@@ -87,26 +87,35 @@
           <p class="muted">این بخش فقط از نشست فعال علی‌بابا استفاده می‌کند و خرید یا صدور بلیت انجام نمی‌دهد.</p>
           <div class="operator-grid">
             <label>نوع مسیر<select id="ali-route"><option value="domestic">داخلی</option><option value="international">خارجی</option></select></label>
-            <label>مبدأ<input id="ali-origin" list="ali-airports" value="شیراز" placeholder="نام شهر یا فرودگاه؛ مثلاً شیراز" autocomplete="off" required></label>
-            <label>مقصد<input id="ali-destination" list="ali-airports" value="تهران" placeholder="نام شهر یا فرودگاه؛ مثلاً تهران" autocomplete="off" required></label>
+            <label>مبدأ<input id="ali-origin" list="ali-airports" placeholder="نام شهر یا فرودگاه را تایپ کنید؛ مثلاً شیراز" autocomplete="off" required></label>
+            <label>مقصد<input id="ali-destination" list="ali-airports" placeholder="نام شهر یا فرودگاه را تایپ کنید؛ مثلاً تهران" autocomplete="off" required></label>
             <label>تاریخ رفت<input id="ali-date" type="date" required></label>
             <label>تعداد مسافر<input id="ali-passengers" type="number" min="1" max="9" value="1"></label>
             <label>نوع سفر<select id="ali-trip"><option value="one">یک‌طرفه</option><option value="round">رفت‌وبرگشت</option></select></label>
             <label id="ali-return-wrap" hidden>تاریخ برگشت<input id="ali-return" type="date"></label>
           </div>
           <datalist id="ali-airports">
-            <option value="شیراز"></option>
-            <option value="شیراز - فرودگاه شهید دستغیب (SYZ)"></option>
-            <option value="تهران"></option>
-            <option value="تهران - فرودگاه مهرآباد (THR)"></option>
-            <option value="تهران - فرودگاه امام خمینی (IKA)"></option>
-            <option value="مشهد - فرودگاه شهید هاشمی‌نژاد (MHD)"></option>
-            <option value="اصفهان - فرودگاه شهید بهشتی (IFN)"></option>
-            <option value="تبریز - فرودگاه شهید مدنی (TBZ)"></option>
-            <option value="اهواز - فرودگاه بین‌المللی اهواز (AWZ)"></option>
-            <option value="کیش - فرودگاه بین‌المللی کیش (KIH)"></option>
+            <option value="تهران"></option><option value="تهران - فرودگاه مهرآباد (THR)"></option><option value="تهران - فرودگاه امام خمینی (IKA)"></option>
+            <option value="شیراز"></option><option value="شیراز - فرودگاه شهید دستغیب (SYZ)"></option>
+            <option value="مشهد"></option><option value="مشهد - فرودگاه شهید هاشمی‌نژاد (MHD)"></option>
+            <option value="اصفهان"></option><option value="اصفهان - فرودگاه شهید بهشتی (IFN)"></option>
+            <option value="تبریز"></option><option value="تبریز - فرودگاه شهید مدنی (TBZ)"></option>
+            <option value="اهواز"></option><option value="اهواز - فرودگاه بین‌المللی اهواز (AWZ)"></option>
+            <option value="کیش"></option><option value="کیش - فرودگاه بین‌المللی کیش (KIH)"></option>
+            <option value="بندرعباس"></option><option value="بندرعباس - فرودگاه بین‌المللی (BND)"></option>
+            <option value="رشت"></option><option value="رشت - فرودگاه سردار جنگل (RAS)"></option>
+            <option value="یزد"></option><option value="یزد - فرودگاه شهید صدوقی (AZD)"></option>
+            <option value="کرمان"></option><option value="کرمان - فرودگاه بین‌المللی (KER)"></option>
+            <option value="کرمانشاه"></option><option value="کرمانشاه - فرودگاه شهید اشرفی اصفهانی (KSH)"></option>
+            <option value="ارومیه"></option><option value="ارومیه - فرودگاه بین‌المللی (OMH)"></option>
+            <option value="اردبیل"></option><option value="اردبیل - فرودگاه (ADU)"></option>
+            <option value="سنندج"></option><option value="سنندج - فرودگاه (SDG)"></option>
+            <option value="زاهدان"></option><option value="زاهدان - فرودگاه بین‌المللی (ZAH)"></option>
+            <option value="بوشهر"></option><option value="بوشهر - فرودگاه (BUZ)"></option>
+            <option value="قشم"></option><option value="قشم - فرودگاه دیرستان (GSM)"></option>
+            <option value="دبی"></option><option value="استانبول"></option><option value="دوحه"></option><option value="نجف"></option>
           </datalist>
-          <small class="muted">با تایپ نام شهر، پیشنهاد شهر و فرودگاه نمایش داده می‌شود. در جست‌وجوی علی‌بابا نیز پیشنهادهای خود تأمین‌کننده انتخاب می‌شوند.</small>
+          <small class="muted">مبدأ و مقصد خالی هستند؛ با تایپ نام شهر یا فرودگاه، پیشنهادهای مرتبط نمایش داده می‌شوند. برای شهرهای دیگر نیز نام را وارد کنید؛ پیشنهادهای خود علی‌بابا هنگام جست‌وجو بررسی می‌شوند.</small>
           <button id="ali-search" type="button">جست‌وجوی پرواز در علی‌بابا</button>جست‌وجوی پرواز در علی‌بابا</button>
           <div class="operator-output"><div><b>نتایج قابل مشاهده تأمین‌کننده</b><pre id="ali-results">هنوز جست‌وجویی انجام نشده است.</pre></div><div><b>وضعیت</b><pre id="ali-status">منتظر جست‌وجو…</pre></div></div>
         </section>
