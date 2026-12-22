@@ -521,9 +521,17 @@
       button.disabled = true; status.textContent = 'در حال اجرای جست‌وجو در نشست فعال علی‌بابا…';
       results.textContent = 'در انتظار پاسخ علی‌بابا…';
       try {
-        const data = await operatorRequest('/api/admin/alibaba/flights/search', {
-          method: 'POST', headers: {'content-type':'application/json'}, body: JSON.stringify(body)
-        });
+        const searchController = new AbortController();
+        const searchTimeout = window.setTimeout(() => searchController.abort(), 90000);
+        let data;
+        try {
+          data = await operatorRequest('/api/admin/alibaba/flights/search', {
+            method: 'POST', headers: {'content-type':'application/json'}, body: JSON.stringify(body),
+            signal: searchController.signal
+          });
+        } finally {
+          window.clearTimeout(searchTimeout);
+        }
         results.textContent = (data.resultBlocks || []).length
           ? data.resultBlocks.join('\\n\\n----------------\\n\\n')
           : (data.resultText || 'متن نتیجه‌ای از صفحه دریافت نشد.');
