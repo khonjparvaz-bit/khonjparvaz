@@ -477,7 +477,14 @@ async function setSupplierDate(page, field, dateValue, readFields, locatorFor) {
       return text.length > 10 && /[۰-۹0-9]/.test(text);
     }) || popupRoots.find(el => (el.innerText || '').length > 0) || document.body;
     const rootText = normalize(root.innerText || root.textContent);
-    const monthVisible = rootText.includes(pMonth) && rootText.includes(pYear);
+    // Calendar headers and the day grid can be rendered in sibling containers.
+    // Validate the target month/year against all visible popup regions, while
+    // keeping day-cell selection scoped to the actual calendar grid.
+    const popupText = popupRoots.map(el => normalize(el.innerText || el.textContent)).join(' ');
+    const pageCalendarText = normalize(document.body?.innerText || '');
+    const monthVisible = (rootText.includes(pMonth) && rootText.includes(pYear)) ||
+      (popupText.includes(pMonth) && popupText.includes(pYear)) ||
+      (pageCalendarText.includes(pMonth) && pageCalendarText.includes(pYear));
 
     const digitForms = new Set([pDay, String(Number(pDay)), String(Number(pDay)).padStart(2,'0')]);
     const cells = Array.from(root.querySelectorAll('button,[role="gridcell"],[role="button"],td,[class*="day"],[class*="Day"],[class*="date"],[class*="Date"]'))
