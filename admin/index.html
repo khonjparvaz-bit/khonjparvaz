@@ -94,14 +94,14 @@
             <label>نوع مسیر<select id="ali-route"><option value="domestic">داخلی</option><option value="international">خارجی</option></select></label>
             <label>مبدأ<input id="ali-origin" list="ali-airports" placeholder="نام شهر یا فرودگاه را تایپ کنید؛ مثلاً شیراز" autocomplete="off" required></label>
             <label>مقصد<input id="ali-destination" list="ali-airports" placeholder="نام شهر یا فرودگاه را تایپ کنید؛ مثلاً تهران" autocomplete="off" required></label>
-            <label>تاریخ رفت<input id="ali-date" type="date" required></label>
+            <label>تاریخ رفت<input id="ali-date" type="date" lang="fa-IR" dir="ltr" required></label>
             <label>تعداد مسافر<input id="ali-passengers" type="number" min="1" max="9" value="1"></label>
             <label>نوع سفر<select id="ali-trip"><option value="one">یک‌طرفه</option><option value="round">رفت‌وبرگشت</option></select></label>
-            <label id="ali-return-wrap" hidden>تاریخ برگشت<input id="ali-return" type="date"></label>
+            <label id="ali-return-wrap" hidden>تاریخ برگشت<input id="ali-return" type="date" lang="fa-IR" dir="ltr"></label>
           </div>
           <datalist id="ali-airports">\n            <option value="تهران"></option>\n            <option value="تهران - فرودگاه مهرآباد (THR)"></option>\n            <option value="تهران - فرودگاه امام خمینی (IKA)"></option>\n            <option value="تبریز"></option>\n            <option value="تبریز - فرودگاه شهید مدنی (TBZ)"></option>\n            <option value="تربت حیدریه"></option>\n            <option value="شیراز"></option>\n            <option value="شیراز - فرودگاه شهید دستغیب (SYZ)"></option>\n            <option value="شهرکرد"></option>\n            <option value="شهرکرد - فرودگاه (CQD)"></option>\n            <option value="مشهد"></option>\n            <option value="مشهد - فرودگاه شهید هاشمی‌نژاد (MHD)"></option>\n            <option value="اصفهان"></option>\n            <option value="اصفهان - فرودگاه شهید بهشتی (IFN)"></option>\n            <option value="اهواز"></option>\n            <option value="اهواز - فرودگاه بین‌المللی (AWZ)"></option>\n            <option value="ارومیه"></option>\n            <option value="ارومیه - فرودگاه (OMH)"></option>\n            <option value="اردبیل"></option>\n            <option value="اردبیل - فرودگاه (ADU)"></option>\n            <option value="بندرعباس"></option>\n            <option value="بندرعباس - فرودگاه (BND)"></option>\n            <option value="بوشهر"></option>\n            <option value="بوشهر - فرودگاه (BUZ)"></option>\n            <option value="رشت"></option>\n            <option value="رشت - فرودگاه سردار جنگل (RAS)"></option>\n            <option value="یزد"></option>\n            <option value="یزد - فرودگاه شهید صدوقی (AZD)"></option>\n            <option value="کرمان"></option>\n            <option value="کرمان - فرودگاه (KER)"></option>\n            <option value="کرمانشاه"></option>\n            <option value="کرمانشاه - فرودگاه (KSH)"></option>\n            <option value="زاهدان"></option>\n            <option value="زاهدان - فرودگاه (ZAH)"></option>\n            <option value="سنندج"></option>\n            <option value="سنندج - فرودگاه (SDG)"></option>\n            <option value="کیش"></option>\n            <option value="کیش - فرودگاه (KIH)"></option>\n            <option value="قشم"></option>\n            <option value="قشم - فرودگاه دیرستان (GSM)"></option>\n            <option value="گرگان"></option>\n            <option value="گرگان - فرودگاه (GBT)"></option>\n            <option value="همدان"></option>\n            <option value="همدان - فرودگاه (HDM)"></option>\n            <option value="خرم‌آباد"></option>\n            <option value="خرم‌آباد - فرودگاه (KHD)"></option>\n            <option value="آبادان"></option>\n            <option value="آبادان - فرودگاه (ABD)"></option>\n            <option value="بیرجند"></option>\n            <option value="بیرجند - فرودگاه (XBJ)"></option>\n            <option value="ایلام"></option>\n            <option value="ایلام - فرودگاه (IIL)"></option>\n            <option value="ساری"></option>\n            <option value="ساری - فرودگاه دشت‌ناز (SRY)"></option>\n            <option value="دبی"></option>\n            <option value="استانبول"></option>\n            <option value="دوحه"></option>\n            <option value="نجف"></option>\n            <option value="باکو"></option>\n            <option value="ایروان"></option>\n            <option value="تفلیس"></option>\n            <option value="مسقط"></option>\n            <option value="دهلی"></option>\n            <option value="پکن"></option>\n          </datalist>
           <small class="muted">مبدأ و مقصد خالی هستند؛ با تایپ نام شهر یا فرودگاه، پیشنهادهای مرتبط نمایش داده می‌شوند. برای شهرهای دیگر نیز نام را وارد کنید؛ پیشنهادهای خود علی‌بابا هنگام جست‌وجو بررسی می‌شوند.</small>
-          <button id="ali-search" type="button">جست‌وجوی پرواز در علی‌بابا</button>جست‌وجوی پرواز در علی‌بابا</button>
+          <button id="ali-search" type="button">جست‌وجوی پرواز در علی‌بابا</button>
           <div class="operator-output"><div><b>نتایج قابل مشاهده تأمین‌کننده</b><pre id="ali-results">هنوز جست‌وجویی انجام نشده است.</pre></div><div><b>وضعیت</b><pre id="ali-status">منتظر جست‌وجو…</pre></div></div>
         </section>
         <section class="operator" id="operator-panel">
@@ -564,8 +564,24 @@
     attachAirportAutocomplete(document.getElementById('ali-origin'));
     attachAirportAutocomplete(document.getElementById('ali-destination'));
 
+    const departureDateInput = document.getElementById('ali-date');
+    const returnDateInput = document.getElementById('ali-return');
+    const localDateISO = (date = new Date()) => {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      return year + '-' + month + '-' + day;
+    };
+    departureDateInput.min = localDateISO();
+    returnDateInput.min = departureDateInput.value || departureDateInput.min;
+    departureDateInput.addEventListener('change', () => {
+      returnDateInput.min = departureDateInput.value || departureDateInput.min;
+      if (returnDateInput.value && returnDateInput.value < returnDateInput.min) returnDateInput.value = '';
+    });
     document.getElementById('ali-trip').addEventListener('change', () => {
-      document.getElementById('ali-return-wrap').hidden = document.getElementById('ali-trip').value !== 'round';
+      const isRound = document.getElementById('ali-trip').value === 'round';
+      document.getElementById('ali-return-wrap').hidden = !isRound;
+      returnDateInput.required = isRound;
     });
     document.getElementById('ali-search').addEventListener('click', async () => {
       const button = document.getElementById('ali-search');
@@ -581,8 +597,16 @@
         tripType,
         returnDate: document.getElementById('ali-return').value
       };
-      if (!body.origin || !body.destination || !body.departureDate || (tripType === 'round' && !body.returnDate)) {
-        status.textContent = 'مبدأ، مقصد و تاریخ‌های لازم را وارد کنید.'; return;
+      if (!body.origin || !body.destination || !body.departureDate ||
+          body.origin.trim().toLocaleLowerCase() === body.destination.trim().toLocaleLowerCase()) {
+        status.textContent = 'مبدأ و مقصد باید انتخاب شوند و با هم متفاوت باشند.'; return;
+      }
+      if (body.departureDate < departureDateInput.min ||
+          (tripType === 'round' && (!body.returnDate || body.returnDate <= body.departureDate))) {
+        status.textContent = 'تاریخ رفت باید از امروز به بعد باشد و تاریخ برگشت بعد از تاریخ رفت انتخاب شود.'; return;
+      }
+      if (!Number.isInteger(body.passengers) || body.passengers < 1 || body.passengers > 9) {
+        status.textContent = 'تعداد مسافران باید بین ۱ تا ۹ نفر باشد.'; return;
       }
       button.disabled = true; status.textContent = 'در حال اجرای جست‌وجو در نشست فعال علی‌بابا…';
       results.textContent = 'در انتظار پاسخ علی‌بابا…';
