@@ -424,51 +424,94 @@ async function searchAlibabaFlights(query) {
     throw new Error(session.message);
   }
   const page = session.page;
-  let fields = await page.evaluate(() => Array.from(document.querySelectorAll('input,select,textarea'))
-    .filter(el => el.getClientRects().length && !el.disabled && el.type !== 'hidden')
-    .map((el, index) => ({ index, tag: el.tagName.toLowerCase(), type: el.type || '',
-      text: [el.name, el.id, el.placeholder, el.getAttribute('aria-label'),
-        el.labels?.[0]?.innerText].filter(Boolean).join(' ').toLowerCase() })));
-  // Alibaba may open on the agency dashboard rather than the flight search form.
-  // Navigate to the domestic-flight module automatically when no route fields exist.
-  const hasRouteFields = () => fields.some(field => /مبدأ|مبدا|origin|from|departure.?city/.test(field.text)) &&
-    fields.some(field => /مقصد|destination|to.?city/.test(field.text));
+  const readFields = () => page.evaluate(() => Array.from(document.querySelectorAll('input,select,textarea'))
+    .map((el, domIndex) => {
+      const labelled = el.labels ? Array.from(el.labels).map(x => x.innerText).join(' ') : '';
+      const labelledBy = (el.getAttribute('aria-labelledby') || '').split(/\s+/)
+        .map(id => document.getElementById(id)?.innerText || '').join(' ');
+      const parentText = el.parentElement?.innerText || '';
+      return { domIndex, tag: el.tagName.toLowerCase(), type: el.type || '',
+        visible: Boolean(el.getClientRects().length), disabled: el.disabled,
+        text: [el.name, el.id, el.placeholder, el.getAttribute('aria-label'), labelled, labelledBy,
+          parentText.slice(0, 180)].filter(Boolean).join(' ').toLowerCase() };
+    }));
+  let fields = await readFields();
+  const hasRouteFields = () => fields.some(f => f.visible && /مبدأ|مبدا|origin|from|departure.?city/.test(f.text)) &&
+    fields.some(f => f.visible && /مقصد|destination|to.?city/.test(f.text));
   if (!hasRouteFields()) {
-    const moduleLink = page.locator('a:visible,button:visible,[role="button"]:visible')
-      .filter({ hasText: /پرواز داخلی|پروازهای داخلی|داخلی/ }).first();
-    if (await moduleLink.count()) {
-      const label = await moduleLink.innerText().catch(() => '');
-      if (!isTransactionAction(label)) {
-        await moduleLink.click({ timeout: 10000 }).catch(() => {});
-        await page.waitForTimeout(1400);
-        assertSupplierOrigin(session);
-        fields = await page.evaluate(() => Array.from(document.querySelectorAll('input,select,textarea'))
-          .filter(el => el.getClientRects().length && !el.disabled && el.type !== 'hidden')
-          .map((el, index) => ({ index, tag: el.tagName.toLowerCase(), type: el.type || '',
-            text: [el.name, el.id, el.placeholder, el.getAttribute('aria-label'),
-              el.labels?.[0]?.innerText].filter(Boolean).join(' ').toLowerCase() })));
+    // Look beyond ordinary anchors: Alibaba's dashboard tiles may be clickable divs/spans.
+    const clicked = await page.evaluate(() => {
+      const visible = el => {
+        const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+        return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none';
+      };
+      const nodes = Array.from(document.querySelectorAll('a,button,[role="button"],[onclick],div,span,li'))
+        .filter(visible);
+      const matches = nodes.map(el => {
+        const text = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+        const own = text.length <= 90 && /پروازهای?\s*داخلی|پرواز\s*داخلی|داخلی/.test(text);
+        const clickable = el.matches('a,button,[role="button"],[onclick]') ||
+          getComputedStyle(el).cursor === 'pointer' ||
+          Boolean(el.closest('a,button,[role="button"],[onclick]'));
+        return {el, text, own, clickable};
+      }).filter(x => x.own && x.clickable)
+        .sort((a,b) => a.text.length - b.text.length);
+      const target = matches[0]?.el;
+      if (!target) return false;
+      (target.closest('a,button,[role="button"],[onclick]') || target).click();
+      return true;
+    }).catch(() => false);
+    if (!clicked) throw new Error('بخش «پرواز داخلی» در داشبورد علی‌بابا پیدا نشد؛ هیچ جست‌وجویی اجرا نشد.');
+    await page.waitForTimeout(1800);
+    assertSupplierOrigin(session);
+    fields = await readFields();
+  }
+  if (!hasRouteFields()) throw new Error('وارد بخش پرواز شدیم، اما فرم مبدأ و مقصد قابل شناسایی نیست؛ از نمایش داشبورد به‌عنوان نتیجه جلوگیری شد.');
+
+  const find = pattern => fields.find(f => f.visible && !f.disabled && pattern.test(f.text));
+  let originField = find(/مبدأ|مبدا|origin|from|departure.?city/);
+  let destinationField = find(/مقصد|destination|to.?city/);
+  // Some supplier forms omit accessible labels; use the first two visible text-like controls.
+  const textFields = fields.filter(f => f.visible && !f.disabled &&
+    ['text','search',''].includes(f.type) && !/نام|کاربر|رمز|email|phone|passenger/.test(f.text));
+  if (!originField && textFields.length) originField = textFields[0];
+  if (!destinationField && textFields.length > 1) destinationField = textFields.find(f => f.domIndex !== originField.domIndex);
+  if (!originField || !destinationField) throw new Error('فیلدهای مبدأ و مقصد پرواز پیدا نشدند.');
+
+  const locatorFor = field => page.locator('input,select,textarea').nth(field.domIndex);
+  const fillCity = async (field, city) => {
+    const input = locatorFor(field);
+    await input.fill(city, { timeout: 8000 });
+    await page.waitForTimeout(650);
+    // If Alibaba exposes its own airport/city autocomplete, choose the matching suggestion.
+    const suggestions = page.locator('[role="option"]:visible, li:visible, [class*="suggest"]:visible, [class*="autocomplete"]:visible');
+    const count = await suggestions.count().catch(() => 0);
+    for (let i = 0; i < Math.min(count, 20); i++) {
+      const option = suggestions.nth(i);
+      const label = (await option.innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
+      if (label && label.length < 180 && label.toLowerCase().includes(city.toLowerCase())) {
+        await option.click({ timeout: 3000 }).catch(() => {});
+        return;
       }
     }
-  }
-  const find = pattern => fields.find(field => pattern.test(field.text));
-  const assignments = [
-    [find(/مبدأ|مبدا|origin|from|departure.?city/), query.origin],
-    [find(/مقصد|destination|to.?city/), query.destination],
-    [find(/تاریخ.*رفت|رفت.*تاریخ|departure.?date|start.?date/), query.departureDate],
-    [find(/تاریخ.*برگشت|برگشت.*تاریخ|return.?date/), query.returnDate]
-  ];
-  for (const [field, value] of assignments) {
-    if (!field || !value) continue;
-    const locator = page.locator('input,select,textarea').filter({ visible: true }).nth(field.index);
-    if (field.tag === 'select') await locator.selectOption({ label: value }).catch(() => locator.selectOption(value).catch(() => {}));
-    else await locator.fill(value, { timeout: 5000 }).catch(() => {});
-  }
+    // Leave typed city in place when the supplier has no autocomplete.
+  };
+  await fillCity(originField, query.origin);
+  await fillCity(destinationField, query.destination);
+
+  const departure = find(/تاریخ.*رفت|رفت.*تاریخ|departure.?date|start.?date/) ||
+    fields.find(f => f.visible && f.type === 'date');
+  const returning = find(/تاریخ.*برگشت|برگشت.*تاریخ|return.?date/);
+  if (departure) await locatorFor(departure).fill(query.departureDate, { timeout: 5000 }).catch(() => {});
+  if (query.tripType === 'round' && returning && query.returnDate)
+    await locatorFor(returning).fill(query.returnDate, { timeout: 5000 }).catch(() => {});
   const passenger = find(/مسافر|passenger|adult/);
   if (passenger && query.passengers) {
-    const locator = page.locator('input,select,textarea').filter({ visible: true }).nth(passenger.index);
-    if (passenger.tag === 'select') await locator.selectOption(String(query.passengers)).catch(() => {});
-    else await locator.fill(String(query.passengers)).catch(() => {});
+    const p = locatorFor(passenger);
+    if (passenger.tag === 'select') await p.selectOption(String(query.passengers)).catch(() => {});
+    else await p.fill(String(query.passengers)).catch(() => {});
   }
+
   const searchButtons = page.locator('button:visible, input[type="submit"]:visible, [role="button"]:visible');
   let clicked = false;
   for (let i = 0; i < await searchButtons.count(); i++) {
@@ -480,16 +523,15 @@ async function searchAlibabaFlights(query) {
       break;
     }
   }
-  if (!clicked) throw new Error('دکمه جست‌وجوی پرواز در صفحه قابل مشاهده پیدا نشد. صفحه را بررسی کنید.');
-  await page.waitForLoadState('domcontentloaded', { timeout: 12000 }).catch(() => {});
-  await page.waitForTimeout(1800);
+  if (!clicked) throw new Error('فرم پرواز باز شد اما دکمه جست‌وجو پیدا نشد؛ هیچ نتیجه‌ای ساخته نشد.');
+  await page.waitForTimeout(3500);
   assertSupplierOrigin(session);
   if (await isHumanVerificationRequired(page)) {
     session.state = 'needs_human';
     throw new Error('علی‌بابا تأیید انسانی درخواست کرده است؛ جست‌وجو متوقف شد.');
   }
   const visible = await page.evaluate(() => {
-    const clean = value => String(value || '').replace(/\\s+/g, ' ').trim();
+    const clean = value => String(value || '').replace(/\s+/g, ' ').trim();
     const text = clean(document.body?.innerText).slice(0, 30000);
     const blocks = Array.from(document.querySelectorAll('tr,[class*="flight"],[class*="Flight"],[class*="result"],[class*="Result"]'))
       .filter(el => el.getClientRects().length)
@@ -497,6 +539,10 @@ async function searchAlibabaFlights(query) {
       .filter((value, index, all) => all.indexOf(value) === index).slice(0, 80);
     return { title: document.title, text, blocks };
   });
+  const resultEvidence = visible.blocks.length > 0 ||
+    (/قیمت|مبلغ|تومان|ریال|پرواز|ساعت|ظرفیت|موجود/.test(visible.text) &&
+      /شیراز|تهران/.test(visible.text));
+  if (!resultEvidence) throw new Error('علی‌بابا فرم را پذیرفت، اما فهرست نتیجه قابل تأیید دریافت نشد؛ داشبورد یا متن عمومی به‌عنوان پرواز نمایش داده نمی‌شود.');
   session.url = page.url();
   session.title = visible.title;
   return { supplier: 'alibaba', live: true, searchedAt: new Date().toISOString(),
