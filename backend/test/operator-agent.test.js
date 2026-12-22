@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const {
   SUPPLIERS, hasHumanVerificationText, isTransactionAction, isSafeClickLabel,
   startSupplierSession, submitSupplierLogin, getActiveOperatorSession, inspectActiveOperatorSession,
-  stopActiveOperatorSession
+  stopActiveOperatorSession, normalizeSupplierText, extractPricedFlightBlocks
 } = require('../src/operator-agent');
 
 function makeFakeChromium(options = {}) {
@@ -294,4 +294,23 @@ test('concurrent login requests acquire the lock before awaiting page inspection
   release();
   assert.equal((await first).state, 'running');
   assert.equal(fake.state.clicks, 1);
+});
+
+
+test('supplier text normalization matches Persian and Arabic city spellings', () => {
+  assert.equal(normalizeSupplierText('تهران كرج يزد'), 'تهران کرج یزد');
+  assert.equal(normalizeSupplierText('يَزد'), 'یزد');
+});
+
+test('only visible-text blocks with a time, currency price, and flight clue are accepted', () => {
+  const blocks = extractPricedFlightBlocks([
+    'پرواز ایران ایر تهران مشهد 07:30 ۱,۲۳۴,۵۰۰ تومان',
+    'Flight IR 123 09:45 2,345,000 Rial',
+    '07:30 1,234,000 تومان',
+    'پرواز ایران ایر 1,234,000 تومان',
+    'داشبورد فروش و گزارش مالی'
+  ]);
+  assert.equal(blocks.length, 2);
+  assert.match(blocks[0], /پرواز ایران ایر/);
+  assert.match(blocks[1], /Flight IR 123/);
 });
