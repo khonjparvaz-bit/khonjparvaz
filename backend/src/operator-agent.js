@@ -431,6 +431,66 @@ function extractPricedFlightBlocks(blocks) {
     }))].sort((a, b) => a.length - b.length).slice(0, 40);
 }
 
+async function setSupplierDate(page, field, dateValue, readFields, locatorFor) {
+  const input = locatorFor(field);
+  const readonly = await input.evaluate(el => el.readOnly || el.hasAttribute('readonly')).catch(() => false);
+  if (!readonly) {
+    await input.fill(dateValue, { timeout: 5000 });
+    return;
+  }
+
+  // Alibaba renders its date controls as readonly inputs backed by a popup.
+  // Open the real picker and select a cell by its machine-readable/accessibility
+  // date rather than trying to fill a readonly input.
+  await input.click({ timeout: 5000 });
+  await page.waitForTimeout(350);
+  const selected = await page.evaluate(({ dateValue }) => {
+    const visible = el => {
+      const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+      return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden';
+    };
+    const candidates = Array.from(document.querySelectorAll(
+      '[data-date],[data-value],[datetime],[aria-label],[title],[role="gridcell"],button'
+    )).filter(visible);
+    const compact = value => String(value || '').replace(/\\s+/g, ' ').trim().toLowerCase();
+    const target = dateValue;
+    const [year, month, day] = target.split('-');
+    const variants = [
+      target, year + '/' + month + '/' + day, day + '/' + month + '/' + year,
+      month + '/' + day + '/' + year, year + '.' + month + '.' + day
+    ].map(compact);
+    const match = candidates.find(el => {
+      const attrs = ['data-date','data-value','datetime','aria-label','title']
+        .map(name => el.getAttribute(name) || '').join(' ');
+      const value = compact(attrs);
+      return variants.some(v => value.includes(v));
+    });
+    if (!match) {
+      const popup = Array.from(document.querySelectorAll('[id],[role="dialog"],[role="grid"],[class*="calendar"],[class*="Calendar"],[class*="date"],[class*="Date"]'))
+        .filter(visible).map(el => compact(el.innerText || el.textContent)).filter(Boolean)
+        .sort((a,b) => a.length - b.length).slice(0, 5);
+      return { clicked: false, popup };
+    }
+    const clickable = match.closest('button,[role="gridcell"],[role="button"],td') || match;
+    clickable.click();
+    return { clicked: true, label: compact([
+      match.getAttribute('data-date'), match.getAttribute('data-value'),
+      match.getAttribute('aria-label'), match.getAttribute('title'), match.innerText
+    ].filter(Boolean).join(' ')) };
+  }, { dateValue }).catch(() => ({ clicked: false, popup: [] }));
+
+  if (!selected.clicked) {
+    throw new Error('تقویم علی‌بابا باز شد، اما خانهٔ تاریخ ' + dateValue +
+      ' با شناسهٔ قابل‌اعتماد پیدا نشد؛ برای جلوگیری از انتخاب روز اشتباه متوقف شد. ' +
+      (selected.popup || []).join(' | ').slice(0, 300));
+  }
+  await page.waitForTimeout(250);
+  const actual = await input.inputValue().catch(() => '');
+  if (actual && !actual.includes(dateValue) && !actual.includes(dateValue.split('-').reverse().join('/'))) {
+    throw new Error('تاریخ انتخاب‌شده با تاریخ درخواستی مطابقت ندارد؛ مقدار نمایش‌داده‌شده: ' + actual);
+  }
+}
+
 async function searchAlibabaFlights(query) {
   await pruneSessions();
   const session = [...sessions.values()].find(item => item.supplier === 'alibaba' && item.state === 'running');
@@ -542,10 +602,14 @@ async function searchAlibabaFlights(query) {
     fields.find(f => f.visible && !f.disabled && f.type === 'date');
   const returning = findField(fields, /تاریخ.*برگشت|برگشت.*تاریخ|return.?date/, departure?.domIndex);
   if (!departure) throw new Error('فیلد تاریخ رفت در فرم علی‌بابا شناسایی نشد؛ جست‌وجو اجرا نشد.');
-  await locatorFor(departure).fill(query.departureDate, { timeout: 5000 });
+  await setSupplierDate(page, departure, query.departureDate, readFields, locatorFor);
   if (query.tripType === 'round') {
-    if (!query.returnDate || !returning) throw new Error('فیلد تاریخ برگشت در فرم علی‌بابا پیدا نشد؛ جست‌وجوی رفت‌وبرگشت اجرا نشد.');
-    await locatorFor(returning).fill(query.returnDate, { timeout: 5000 });
+    fields = await readFields();
+    const refreshedDeparture = findField(fields, /تاریخ.*رفت|رفت.*تاریخ|departure.?date|start.?date|تاریخ پرواز/, -1) ||
+      fields.find(f => f.visible && !f.disabled && f.type === 'date');
+    const refreshedReturn = findField(fields, /تاریخ.*برگشت|برگشت.*تاریخ|return.?date/, refreshedDeparture?.domIndex);
+    if (!query.returnDate || !refreshedReturn) throw new Error('فیلد تاریخ برگشت در فرم علی‌بابا پیدا نشد؛ جست‌وجوی رفت‌وبرگشت اجرا نشد.');
+    await setSupplierDate(page, refreshedReturn, query.returnDate, readFields, locatorFor);
   }
 
   fields = await readFields();
