@@ -82,9 +82,9 @@ async function isHumanVerificationRequired(page) {
 }
 
 async function refreshHumanVerification(session) {
-  session.loginPending = true;
+  // Inspection must never acquire or release the login submission lock.
+  if (session.loginPending) return;
   if (await isHumanVerificationRequired(session.page)) {
-    session.loginPending = false;
     session.state = 'needs_human';
     session.message = 'تأیید انسانی لازم است؛ CAPTCHA یا OTP را مدیر در همین صفحه تکمیل کند.';
     return;
@@ -206,22 +206,25 @@ async function startSupplierSession({ supplier }, options = {}) {
 // The authenticated administrator explicitly submits the supplier's normal login form.
 // Credentials exist only for this request and are never included in status or logs.
 async function submitSupplierLogin(id, credentials) {
-  await pruneSessions();
+  // Acquire synchronously before any await, including session pruning and page inspection.
   const session = sessions.get(id);
   if (!session || !session.page || session.cancelRequested) throw new Error('نشست فعال پیدا نشد.');
   if (session.loginPending) throw new Error('درخواست ورود دیگری در حال انجام است.');
-  if (session.state !== 'awaiting_login') throw new Error('نشست برای ارسال فرم ورود آماده نیست.');
-  if (!credentials || typeof credentials.username !== 'string' || !credentials.username.trim() ||
-      credentials.username.length > 256 || typeof credentials.password !== 'string' ||
-      !credentials.password || credentials.password.length > 500) throw new Error('اطلاعات ورود معتبر نیست.');
-  assertSupplierOrigin(session);
-  if (await isHumanVerificationRequired(session.page)) {
-    session.state = 'needs_human';
-    session.message = 'تأیید انسانی لازم است؛ CAPTCHA یا OTP را مدیر تکمیل کند.';
-    return safeStatus(session);
-  }
+  session.loginPending = true;
   let userField, passwordField;
   try {
+    await pruneSessions();
+    if (sessions.get(id) !== session || session.cancelRequested) throw new Error('نشست فعال پیدا نشد.');
+    if (session.state !== 'awaiting_login') throw new Error('نشست برای ارسال فرم ورود آماده نیست.');
+    if (!credentials || typeof credentials.username !== 'string' || !credentials.username.trim() ||
+        credentials.username.length > 256 || typeof credentials.password !== 'string' ||
+        !credentials.password || credentials.password.length > 500) throw new Error('اطلاعات ورود معتبر نیست.');
+    assertSupplierOrigin(session);
+    if (await isHumanVerificationRequired(session.page)) {
+      session.state = 'needs_human';
+      session.message = 'تأیید انسانی لازم است؛ CAPTCHA یا OTP را مدیر تکمیل کند.';
+      return safeStatus(session);
+    }
     const page = session.page;
     passwordField = page.locator('input[type="password"]').first();
     await passwordField.waitFor({ state: 'visible', timeout: 12000 });
@@ -252,15 +255,15 @@ async function submitSupplierLogin(id, credentials) {
     session.url = new URL(page.url()).origin + new URL(page.url()).pathname;
     session.title = await page.title().catch(() => '');
     return safeStatus(session);
-  } catch {
+  } catch (error) {
+    if (!passwordField) throw error;
     session.state = 'awaiting_login';
     session.message = 'ارسال فرم ورود کامل نشد؛ تصویر صفحه را بررسی کنید.';
     throw new Error(session.message);
   } finally {
     if (passwordField) await passwordField.fill('', { timeout: 1000 }).catch(() => {});
     if (userField) await userField.fill('', { timeout: 1000 }).catch(() => {});
-    credentials.username = '';
-    credentials.password = '';
+    if (credentials && typeof credentials === 'object') { credentials.username = ''; credentials.password = ''; }
     session.loginPending = false;
   }
 }

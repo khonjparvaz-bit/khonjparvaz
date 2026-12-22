@@ -253,3 +253,44 @@ test('human verification pauses login without filling or clicking', async t => {
   assert.equal(fake.state.fills || 0, 0);
   assert.equal(fake.state.clicks || 0, 0);
 });
+
+test('refresh without human verification leaves login available', async t => {
+  const previous = process.env.OPERATOR_BROWSER_ENABLED;
+  process.env.OPERATOR_BROWSER_ENABLED = 'true';
+  const fake = makeFakeChromium();
+  t.after(async () => {
+    await stopActiveOperatorSession();
+    if (previous === undefined) delete process.env.OPERATOR_BROWSER_ENABLED;
+    else process.env.OPERATOR_BROWSER_ENABLED = previous;
+  });
+  const session = await startSupplierSession({ supplier: 'alibaba' }, { chromium: fake.chromium });
+  await inspectActiveOperatorSession();
+  await inspectActiveOperatorSession();
+  const result = await submitSupplierLogin(session.id, { username: 'fake-user', password: 'fake-password' });
+  assert.equal(result.state, 'running');
+  assert.equal(fake.state.clicks, 1);
+});
+
+test('concurrent login requests acquire the lock before awaiting page inspection', async t => {
+  const previous = process.env.OPERATOR_BROWSER_ENABLED;
+  process.env.OPERATOR_BROWSER_ENABLED = 'true';
+  const fake = makeFakeChromium();
+  let release, entered;
+  const gate = new Promise(resolve => { release = resolve; });
+  const enteredGate = new Promise(resolve => { entered = resolve; });
+  t.after(async () => {
+    release();
+    await stopActiveOperatorSession();
+    if (previous === undefined) delete process.env.OPERATOR_BROWSER_ENABLED;
+    else process.env.OPERATOR_BROWSER_ENABLED = previous;
+  });
+  const session = await startSupplierSession({ supplier: 'parto' }, { chromium: fake.chromium });
+  const evaluate = fake.page.evaluate.bind(fake.page);
+  fake.page.evaluate = async (...args) => { entered(); await gate; return evaluate(...args); };
+  const first = submitSupplierLogin(session.id, { username: 'fake-user', password: 'fake-password' });
+  await enteredGate;
+  await assert.rejects(submitSupplierLogin(session.id, { username: 'fake-user', password: 'fake-password' }), /در حال انجام است/);
+  release();
+  assert.equal((await first).state, 'running');
+  assert.equal(fake.state.clicks, 1);
+});
