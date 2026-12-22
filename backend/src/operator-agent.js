@@ -311,7 +311,7 @@ async function inspectOperatorSession(id) {
     }))
   })).catch(() => ({ title: '', text: '', inputs: [] }));
   const screenshot = await session.page.screenshot({ type: 'jpeg', quality: 55, fullPage: false, mask: [session.page.locator('input,textarea')] }).catch(() => null);
-  return { ...safeStatus(session), ...details, viewport: session.page.viewportSize(), screenshot: screenshot ? screenshot.toString('base64') : null };
+  return { ...safeStatus(session), ...details, viewport: typeof session.page.viewportSize === 'function' ? session.page.viewportSize() : null, screenshot: screenshot ? screenshot.toString('base64') : null };
 }
 
 async function performOperatorAction(id, action) {
@@ -322,7 +322,7 @@ async function performOperatorAction(id, action) {
   const url = new URL(session.page.url());
   if (!action || typeof action !== 'object') throw new Error('نوع اقدام معتبر نیست.');
   if (action.type === 'clickAt') {
-    const viewport = session.page.viewportSize();
+    const viewport = typeof session.page.viewportSize === 'function' ? session.page.viewportSize() : null;
     const x = Number(action.x);
     const y = Number(action.y);
     if (!viewport || !Number.isFinite(x) || !Number.isFinite(y) ||
