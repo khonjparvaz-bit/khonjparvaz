@@ -16,7 +16,9 @@
     footer{background:var(--navy);color:#aabbd0;text-align:center;padding:28px 0;font-size:13px}footer img{height:42px;background:#fff;border-radius:8px;padding:4px}footer p{margin:8px 0 0}
     @media(max-width:850px){.hero-grid{grid-template-columns:1fr}.hero-art{display:none}.fields{grid-template-columns:repeat(2,1fr)}.services{grid-template-columns:repeat(2,1fr)}}@media(max-width:560px){.nav{padding:12px 0;flex-wrap:wrap}.brand img{width:40px;height:40px}nav{order:3;width:100%;justify-content:space-between;gap:10px;font-size:12px}.hero{padding:44px 0 85px}.booking{padding:19px}.fields{grid-template-columns:1fr 1fr}.fields .field:first-child,.fields .field:nth-child(2){grid-column:span 2}.search-row{align-items:stretch;flex-direction:column}.search-btn{width:100%}.services,.contact-grid{grid-template-columns:1fr}.section-title{font-size:23px}}
   </style>
-</head>
+<style>
+.flight-result-list{display:grid;gap:12px;margin-top:14px}.flight-result-card{background:#fff;border:1px solid #dce6ef;border-radius:14px;padding:16px;box-shadow:0 5px 18px #142d5010}.flight-result-card h3{font-size:15px;margin:0 0 10px;color:#102a43}.flight-result-meta{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}.flight-result-meta span{background:#eaf4f6;color:#145b63;border-radius:20px;padding:6px 10px;font-size:12px}.flight-result-card p{font-size:13px;line-height:2;margin:0;color:#425466;white-space:pre-wrap}.preview-warning{font-size:12px;color:#81560a;background:#fff8e6;border:1px solid #f1d48b;border-radius:10px;padding:10px;margin-top:12px}
+</style></head>
 <body>
 <header><div class="container nav">
   <a class="brand" href="#"><img src="logo.jpeg" alt="لوگوی خنج پرواز"><span>KHONJPARVAZ</span></a>
@@ -43,6 +45,7 @@
   <div class="search-row"><p class="hint" data-i18n="priceHint">قیمت‌ها پس از اتصال رسمی منابع فروش نمایش داده می‌شوند.</p><button class="search-btn" type="submit" data-i18n="searchBtn">جست‌وجوی پرواز</button></div>
   <div class="notice" id="notice" role="status" aria-live="polite"></div>
 </form></div>
+<section class="content" id="supplier-preview"><div class="container"><div class="booking" style="margin-top:24px"><div class="booking-head"><h2>پیش‌نمایش آخرین پروازهای تأمین‌کننده</h2><button type="button" id="refreshSupplierPreview" class="search-btn" style="width:auto">تازه‌سازی نتایج</button></div><p class="hint">این نتایج از آخرین جست‌وجوی مدیر در علی‌بابا نمایش داده می‌شوند؛ صرفاً برای بررسی هستند و رزرو یا خرید از این بخش انجام نمی‌شود.</p><div id="supplierPreviewStatus" class="notice" role="status">در حال بررسی آخرین نتایج…</div><div id="supplierPreviewCards" class="flight-result-list"></div></div></div></section>
 <section class="content" id="services"><div class="container"><h2 class="section-title" data-i18n="servicesTitle">خدمات خنج پرواز</h2><p class="section-sub" data-i18n="servicesSub">همراه شما برای برنامه‌ریزی یک سفر بهتر</p>
   <div class="services">
     <article class="service"><div class="ico">✈️</div><h3 data-i18n="air">بلیط هواپیما</h3><p data-i18n="airDesc">پروازهای داخلی و خارجی</p></article>
@@ -201,5 +204,31 @@ document.getElementById('flightForm').addEventListener('submit',async e=>{
 });
 document.getElementById('year').textContent=new Intl.DateTimeFormat('fa-IR',{year:'numeric'}).format(new Date());
 setLanguage('fa');
+async function loadSupplierPreview(){
+ const status=document.getElementById('supplierPreviewStatus'),cards=document.getElementById('supplierPreviewCards');
+ if(!status||!cards)return;
+ status.textContent='در حال دریافت آخرین نتیجه ثبت‌شده…';cards.replaceChildren();
+ try{
+  const response=await fetch('/api/flights/preview',{cache:'no-store'}),data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.available){status.textContent=data.message||'هنوز نتیجه زنده‌ای برای نمایش وجود ندارد. ابتدا مدیر باید از پنل، جست‌وجوی علی‌بابا را اجرا کند.';return;}
+  const number=new Intl.NumberFormat('fa-IR');
+  status.textContent='مسیر: '+data.origin+' ← '+data.destination+' | تاریخ: '+data.departureDate+' | مسافران: '+number.format(data.passengers)+' | زمان جست‌وجو: '+new Date(data.searchedAt).toLocaleString('fa-IR');
+  (data.resultBlocks||[]).forEach((raw,index)=>{
+   const clean=String(raw||'').replace(/\\\\n/g,' ').replace(/\\s+/g,' ').trim();
+   const card=document.createElement('article');card.className='flight-result-card';
+   const title=document.createElement('h3');title.textContent='گزینه '+number.format(index+1)+' · '+(clean.slice(0,90)||'پرواز تأمین‌کننده');card.appendChild(title);
+   const meta=document.createElement('div');meta.className='flight-result-meta';
+   const times=[...new Set(clean.match(/[0-9۰-۹٠-٩]{1,2}:[0-9۰-۹٠-٩]{2}/g)||[])];
+   if(times.length){const el=document.createElement('span');el.textContent='ساعت‌ها: '+times.join(' ← ');meta.appendChild(el);}
+   const prices=[...clean.matchAll(/([0-9۰-۹٠-٩,٬،]{5,})\\s*(تومان|ریال|rial|irr)/gi)].map(m=>m[1]+' '+m[2]);
+   if(prices.length){const el=document.createElement('span');el.textContent='مبالغ درج‌شده در منبع: '+[...new Set(prices)].join(' | ');meta.appendChild(el);}
+   if(meta.childNodes.length)card.appendChild(meta);
+   const details=document.createElement('p');details.textContent=clean;card.appendChild(details);cards.appendChild(card);
+  });
+  const warning=document.createElement('div');warning.className='preview-warning';warning.textContent='قیمت و ظرفیت ممکن است تغییر کرده باشد. این پیش‌نمایش پیشنهاد قطعی فروش یا امکان خرید نیست؛ تأیید نهایی فقط توسط آژانس انجام می‌شود.';cards.appendChild(warning);
+ }catch{status.textContent='ارتباط با سرور برای دریافت پیش‌نمایش برقرار نشد.';}
+}
+document.getElementById('refreshSupplierPreview')?.addEventListener('click',loadSupplierPreview);
+loadSupplierPreview();
 </script>
 </body></html>
