@@ -104,8 +104,8 @@ async function main() {
     await page.locator('#ali-date-display').click();
     await page.locator('#ali-date-pop .calendar-modes button').filter({ hasText: 'میلادی' }).click();
     await page.locator('#ali-date-pop .jalali-days button:not(:disabled)').first().click();
-    assert.match(await page.locator('#ali-date').inputValue(), /^\\d{4}-\\d{2}-\\d{2}$/);
-    assert.match(await page.locator('#ali-date-display').inputValue(), /\\|/);
+    assert.match(await page.locator('#ali-date').inputValue(), /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/);
+    assert.match(await page.locator('#ali-date-display').inputValue(), /[|]/);
 
     await page.locator('#op-username').fill('fake-test-user');
     await page.locator('#op-password').fill('fake-test-password');
@@ -187,8 +187,8 @@ async function main() {
     await page.locator('#departDisplay').click();
     await page.locator('#departPop .dual-calendar-modes button').filter({ hasText: 'میلادی' }).click();
     await page.locator('#departPop .dual-calendar-days button:not(:disabled)').first().click();
-    assert.match(await page.locator('#depart').inputValue(), /^\\d{4}-\\d{2}-\\d{2}$/);
-    assert.match(await page.locator('#departDisplay').inputValue(), /\\|/);
+    assert.match(await page.locator('#depart').inputValue(), /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/);
+    assert.match(await page.locator('#departDisplay').inputValue(), /[|]/);
     await page.locator('#flightForm button[type="submit"]').click();
     await page.waitForFunction(() => document.querySelector('#notice').textContent.includes('داده آزمایشی'));
     assert.equal(customerSearchBody.origin, 'THR');
