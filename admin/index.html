@@ -29,6 +29,11 @@
     .operator{margin-top:18px;border:1px solid #dce6ef;border-radius:14px;padding:18px;background:#fbfdff}
     .operator-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
     .operator input,.operator select{width:100%;padding:11px;border:1px solid #d5dee8;border-radius:8px;background:#fff}
+    .airport-field{position:relative}
+    .airport-suggestions{position:absolute;z-index:20;top:100%;right:0;left:0;max-height:230px;overflow:auto;background:#fff;border:1px solid #cbd5e1;border-radius:9px;box-shadow:0 8px 24px #102a4320}
+    .airport-suggestions button{display:block;width:100%;margin:0;padding:10px 12px;text-align:right;background:#fff;color:#172b4d;border-radius:0;font-weight:400;border-bottom:1px solid #edf1f5}
+    .airport-suggestions button[aria-selected="true"],.airport-suggestions button:hover{background:#eaf4f6}
+    .airport-suggestions small{display:inline;color:#718096;margin-right:6px}
     .operator button{width:auto;margin:8px 0 0;padding:10px 14px}
     .operator .secondary{background:#52677d}.operator .danger{background:#a33b3b}
     .operator-output{margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -499,6 +504,65 @@
       }
     });
 
+
+
+    // Persian city/airport autocomplete: filter by the beginning of the city or airport name.
+    const airportCatalog = [
+      ['تهران','شهر'],['فرودگاه مهرآباد','THR'],['فرودگاه امام خمینی','IKA'],
+      ['تبریز','شهر'],['فرودگاه شهید مدنی تبریز','TBZ'],['تربت حیدریه','شهر'],
+      ['شیراز','شهر'],['فرودگاه شهید دستغیب شیراز','SYZ'],['شهرکرد','شهر'],
+      ['مشهد','شهر'],['فرودگاه شهید هاشمی‌نژاد مشهد','MHD'],
+      ['اصفهان','شهر'],['فرودگاه شهید بهشتی اصفهان','IFN'],
+      ['اهواز','شهر'],['فرودگاه اهواز','AWZ'],['ارومیه','شهر'],['فرودگاه ارومیه','OMH'],
+      ['اردبیل','شهر'],['فرودگاه اردبیل','ADU'],['بندرعباس','شهر'],['فرودگاه بندرعباس','BND'],
+      ['بوشهر','شهر'],['فرودگاه بوشهر','BUZ'],['رشت','شهر'],['فرودگاه سردار جنگل رشت','RAS'],
+      ['یزد','شهر'],['فرودگاه شهید صدوقی یزد','AZD'],['کرمان','شهر'],['فرودگاه کرمان','KER'],
+      ['کرمانشاه','شهر'],['فرودگاه کرمانشاه','KSH'],['زاهدان','شهر'],['فرودگاه زاهدان','ZAH'],
+      ['سنندج','شهر'],['فرودگاه سنندج','SDG'],['کیش','شهر'],['فرودگاه کیش','KIH'],
+      ['قشم','شهر'],['فرودگاه دیرستان قشم','GSM'],['گرگان','شهر'],['فرودگاه گرگان','GBT'],
+      ['همدان','شهر'],['فرودگاه همدان','HDM'],['خرم‌آباد','شهر'],['فرودگاه خرم‌آباد','KHD'],
+      ['آبادان','شهر'],['فرودگاه آبادان','ABD'],['بیرجند','شهر'],['فرودگاه بیرجند','XBJ'],
+      ['ایلام','شهر'],['فرودگاه ایلام','IIL'],['ساری','شهر'],['فرودگاه دشت‌ناز ساری','SRY'],
+      ['دبی','شهر'],['استانبول','شهر'],['دوحه','شهر'],['نجف','شهر'],['باکو','شهر'],['ایروان','شهر'],['تفلیس','شهر'],['مسقط','شهر']
+    ];
+    const normalizeAirportText = value => String(value || '').trim().replace(/[يى]/g,'ی').replace(/ك/g,'ک').toLocaleLowerCase('fa');
+    function attachAirportAutocomplete(input) {
+      const wrap = document.createElement('div'); wrap.className = 'airport-field';
+      input.parentNode.insertBefore(wrap,input); wrap.appendChild(input);
+      const menu = document.createElement('div'); menu.className='airport-suggestions'; menu.hidden=true;
+      menu.setAttribute('role','listbox'); wrap.appendChild(menu);
+      let active=-1, matches=[];
+      const close=()=>{menu.hidden=true;active=-1;};
+      const choose=item=>{input.value=item[0];close();input.dispatchEvent(new Event('change',{bubbles:true}));};
+      const paint=()=>{
+        const q=normalizeAirportText(input.value);
+        menu.replaceChildren(); active=-1;
+        if(!q){close();return;}
+        matches=airportCatalog.filter(item=>normalizeAirportText(item[0]).startsWith(q));
+        if(!matches.length){close();return;}
+        matches.slice(0,12).forEach((item,index)=>{
+          const option=document.createElement('button'); option.type='button'; option.setAttribute('role','option');
+          option.setAttribute('aria-selected','false');
+          option.append(document.createTextNode(item[0]+' '));
+          const hint=document.createElement('small');hint.textContent=item[1]==='شهر'?'شهر':('فرودگاه · '+item[1]);option.append(hint);
+          option.addEventListener('mousedown',event=>event.preventDefault());
+          option.addEventListener('click',()=>choose(item));menu.appendChild(option);
+        });
+        menu.hidden=false;
+      };
+      input.addEventListener('input',paint); input.addEventListener('focus',paint);
+      input.addEventListener('keydown',event=>{
+        if(menu.hidden)return;
+        if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+          event.preventDefault();active=(active+(event.key==='ArrowDown'?1:-1)+Math.min(matches.length,12))%Math.min(matches.length,12);
+          Array.from(menu.children).forEach((el,i)=>el.setAttribute('aria-selected',String(i===active)));
+        } else if(event.key==='Enter'&&active>=0){event.preventDefault();choose(matches[active]);}
+        else if(event.key==='Escape')close();
+      });
+      input.addEventListener('blur',()=>window.setTimeout(close,120));
+    }
+    attachAirportAutocomplete(document.getElementById('ali-origin'));
+    attachAirportAutocomplete(document.getElementById('ali-destination'));
 
     document.getElementById('ali-trip').addEventListener('change', () => {
       document.getElementById('ali-return-wrap').hidden = document.getElementById('ali-trip').value !== 'round';
