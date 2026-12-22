@@ -7,7 +7,7 @@ const crypto = require('node:crypto');
 const { demoAdapter } = require('./adapters/demo');
 const { searchAcrossSuppliers } = require('./search');
 const { verifyPassword, rateLimitKey, createSession, getSession, destroySession, parseCookies } = require('./admin-auth');
-const { startSupplierSession, submitSupplierLogin, getOperatorSession, getActiveOperatorSession, inspectOperatorSession, inspectActiveOperatorSession, performOperatorAction, stopOperatorSession, stopActiveOperatorSession } = require('./operator-agent');
+const { startSupplierSession, submitSupplierLogin, getOperatorSession, getActiveOperatorSession, inspectOperatorSession, inspectActiveOperatorSession, performOperatorAction, stopOperatorSession, stopActiveOperatorSession, searchAlibabaFlights } = require('./operator-agent');
 
 const PORT = Number(process.env.PORT || 8787);
 const MAX_BODY_BYTES = 16 * 1024;
@@ -251,6 +251,26 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && operatorStop) {
     const stopped = await stopOperatorSession(operatorStop[1]);
     return send(res, stopped ? 200 : 404, { stopped });
+  }
+
+
+  if (req.method === 'POST' && pathName === '/api/admin/alibaba/flights/search') {
+    try {
+      const body = await readJson(req);
+      const validDate = value => typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(value) &&
+        Number.isFinite(Date.parse(value + 'T00:00:00Z'));
+      if (!body || typeof body.origin !== 'string' || typeof body.destination !== 'string' ||
+          !body.origin.trim() || !body.destination.trim() || body.origin.length > 80 || body.destination.length > 80 ||
+          !validDate(body.departureDate) || !Number.isInteger(body.passengers) || body.passengers < 1 || body.passengers > 9 ||
+          !['domestic','international'].includes(body.routeType) ||
+          (body.tripType === 'round' && !validDate(body.returnDate))) {
+        return send(res, 400, { error: 'اطلاعات جست‌وجوی پرواز معتبر نیست.' });
+      }
+      const result = await searchAlibabaFlights(body);
+      return send(res, 200, result);
+    } catch (error) {
+      return send(res, 409, { live: false, error: error.message || 'جست‌وجوی علی‌بابا انجام نشد.' });
+    }
   }
 
   if (req.method === 'POST' && pathName === '/api/flights/search') {
