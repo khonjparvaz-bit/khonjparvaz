@@ -33,7 +33,7 @@
     .operator .secondary{background:#52677d}.operator .danger{background:#a33b3b}
     .operator-output{margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
     .operator-output pre{white-space:pre-wrap;max-height:240px;overflow:auto;background:#f2f5f8;padding:12px;border-radius:8px;font-size:12px;line-height:1.8}
-    .operator-output img{max-width:100%;border:1px solid #dce4ec;border-radius:8px}
+    .operator-output img{max-width:100%;border:1px solid #dce4ec;border-radius:8px}#op-shot{cursor:crosshair;touch-action:manipulation}#op-shot[hidden]{display:none}
     .operator small{display:block;color:#718096;line-height:1.8;margin-top:8px}
     @media(max-width:700px){.operator-grid,.operator-output{grid-template-columns:1fr}}
     footer{text-align:center;color:#8795a5;font-size:11px;padding:28px}
@@ -101,7 +101,7 @@
             <label>نوع عملیات<select id="op-action"><option value="fill">واردکردن متن</option><option value="click">کلیک</option><option value="press">فشردن کلید مجاز</option></select></label>
           </div>
           <button id="op-do" class="secondary" type="button" disabled>اجرای اقدام دستی</button>
-          <button id="op-dismiss-notice" class="secondary" type="button" disabled>آماده‌سازی کلیک روی «متوجه شدم»</button>
+          <button id="op-dismiss-notice" class="secondary" type="button" disabled>فعال‌کردن کلیک مستقیم روی تصویر</button>
           <small>اقدام دستی فقط روی صفحه فعلی دامنه تأمین‌کننده انجام می‌شود. هیچ CAPTCHA یا سازوکار امنیتی دور زده نمی‌شود. فعلاً جست‌وجوی خودکار پرواز و استخراج قیمت هر سایت هنوز تکمیل نشده است.</small>
           <div class="operator-output"><div><b>تصویر صفحه تأمین‌کننده</b><div><img id="op-shot" alt="تصویر مرورگر تأمین‌کننده" hidden></div></div><div><b>متن و فیلدهای قابل مشاهده</b><pre id="op-details">هنوز تصویری دریافت نشده است.</pre></div></div>
         </section>
@@ -210,6 +210,7 @@
     let operatorSessionId = null;
     let operatorStartPending = false;
     let operatorState = null;
+    let operatorViewport = null;
     let operatorLoginPending = false;
     const operatorLoginButton = document.getElementById('op-login');
     const opMessage = document.getElementById('op-message');
@@ -256,6 +257,7 @@
     function resetOperatorUi(message) {
       operatorSessionId = null;
       operatorState = null;
+      operatorViewport = null;
       updateOperatorControls();
       const shot = document.getElementById('op-shot');
       shot.removeAttribute('src');
@@ -271,6 +273,7 @@
       }
       operatorSessionId = data.id;
       operatorState = data.state;
+      if (data.viewport && Number.isFinite(data.viewport.width) && Number.isFinite(data.viewport.height)) operatorViewport = data.viewport;
       updateOperatorControls();
       opMessage.textContent = data.message || ('وضعیت: ' + (data.state || 'فعال'));
       const shot = document.getElementById('op-shot');
@@ -427,10 +430,35 @@
     });
 
     document.getElementById('op-dismiss-notice').addEventListener('click', () => {
-      document.getElementById('op-action').value = 'click';
-      document.getElementById('op-selector').value = 'button:has-text("متوجه شدم")';
-      document.getElementById('op-value').value = '';
-      opMessage.textContent = 'انتخابگر دکمه آماده شد؛ برای اجرای آن، دکمه «اجرای اقدام دستی» را بزنید.';
+      opMessage.textContent = 'حالت کلیک مستقیم فعال است؛ حالا روی خود دکمه «متوجه شدم» در تصویر صفحه تأمین‌کننده کلیک کن.';
+      document.getElementById('op-shot').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+
+    document.getElementById('op-shot').addEventListener('click', async (event) => {
+      const shot = event.currentTarget;
+      if (!operatorSessionId || !operatorViewport || !shot.naturalWidth || !shot.naturalHeight) {
+        opMessage.textContent = 'ابتدا تصویر و وضعیت صفحه را به‌روزرسانی کن.';
+        return;
+      }
+      const rect = shot.getBoundingClientRect();
+      const x = (event.clientX - rect.left) * operatorViewport.width / rect.width;
+      const y = (event.clientY - rect.top) * operatorViewport.height / rect.height;
+      if (x < 0 || y < 0 || x >= operatorViewport.width || y >= operatorViewport.height) return;
+      shot.style.pointerEvents = 'none';
+      opMessage.textContent = 'در حال بررسی امن محل کلیک…';
+      try {
+        await operatorRequest('/api/admin/operator/' + operatorSessionId + '/action', {
+          method: 'POST',
+          headers: {'content-type':'application/json'},
+          body: JSON.stringify({ type: 'clickAt', x, y })
+        });
+        renderOperator(await operatorRequest('/api/admin/operator/active/inspect'));
+        opMessage.textContent = 'کلیک انجام شد؛ تصویر جدید صفحه نمایش داده شد.';
+      } catch (error) {
+        opMessage.textContent = 'کلیک انجام نشد: ' + operatorErrorText(error, 'خطای ارتباط با سرور');
+      } finally {
+        shot.style.pointerEvents = '';
+      }
     });
 
     operatorActionButton.addEventListener('click', async () => {
