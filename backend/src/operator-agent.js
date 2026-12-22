@@ -11,6 +11,7 @@ const SUPPLIERS = Object.freeze({
 });
 
 const sessions = new Map();
+let startInProgress = false;
 const requestedSessionLimit = Number.parseInt(process.env.OPERATOR_MAX_SESSIONS || '1', 10);
 const MAX_SESSIONS = Number.isInteger(requestedSessionLimit) ? Math.min(3, Math.max(1, requestedSessionLimit)) : 1;
 const SESSION_TTL_MS = 20 * 60 * 1000;
@@ -31,16 +32,37 @@ function isSafeClickLabel(value) {
 }
 
 async function closeSession(session) {
+  if (session.closePromise) return session.closePromise;
   if (session.expiryTimer) clearTimeout(session.expiryTimer);
-  if (sessions.get(session.id) === session) sessions.delete(session.id);
-  session.state = 'stopped';
-  await session.browser.close().catch(() => {});
+  session.cancelRequested = true;
+  session.state = 'stopping';
+  session.message = 'در حال بستن نشست مرورگر…';
+  session.closePromise = (async () => {
+    if (session.context) await session.context.close().catch(() => {});
+    if (session.browser) await session.browser.close().catch(() => {});
+    const stillConnected = typeof session.browser?.isConnected === 'function' && session.browser.isConnected();
+    if (stillConnected) {
+      session.state = 'needs_attention';
+      session.message = 'بستن Chromium کامل نشد؛ دوباره تلاش کنید.';
+      session.closePromise = null;
+      return false;
+    }
+    if (sessions.get(session.id) === session) sessions.delete(session.id);
+    session.state = 'stopped';
+    session.message = 'نشست مرورگر بسته شد.';
+    return true;
+  })();
+  return session.closePromise;
 }
 
 async function pruneSessions() {
   const now = Date.now();
-  for (const session of sessions.values()) {
-    if (now - session.startedAtMs >= SESSION_TTL_MS) await closeSession(session);
+  for (const session of [...sessions.values()]) {
+    const disconnected = typeof session.browser?.isConnected === 'function' && !session.browser.isConnected();
+    const closedPage = typeof session.page?.isClosed === 'function' && session.page.isClosed();
+    if (now - session.startedAtMs >= SESSION_TTL_MS || disconnected || closedPage) {
+      await closeSession(session);
+    }
   }
 }
 
@@ -81,6 +103,7 @@ function assertSupplierOrigin(session) {
 
 function safeStatus(session) {
   return {
+    active: true,
     id: session.id,
     supplier: session.supplier,
     state: session.state,
@@ -91,35 +114,64 @@ function safeStatus(session) {
   };
 }
 
-async function startSupplierSession({ supplier, username, password }) {
+async function startSupplierSession({ supplier, username, password }, options = {}) {
   if (process.env.OPERATOR_BROWSER_ENABLED !== 'true') {
     throw new Error('اپراتور مرورگر هنوز روی سرور فعال نشده است.');
   }
-  await pruneSessions();
-  if (sessions.size >= MAX_SESSIONS) throw new Error('حداکثر ' + MAX_SESSIONS + ' نشست مرورگر هم‌زمان مجاز است.');
-  const config = SUPPLIERS[supplier];
-  if (!config) throw new Error('تأمین‌کننده ناشناخته است.');
-  if (typeof username !== 'string' || !username.trim() ||
-      typeof password !== 'string' || !password) {
-    throw new Error('نام کاربری و رمز عبور الزامی است.');
-  }
-  if ([...sessions.values()].some(s => s.supplier === supplier && s.state === 'running')) {
-    throw new Error('برای این تأمین‌کننده یک نشست فعال وجود دارد.');
-  }
-
+  if (startInProgress) throw new Error('یک نشست مرورگر در حال راه‌اندازی است؛ کمی صبر کنید.');
+  startInProgress = true;
   let browser;
+  let context;
   let session;
   let userField;
   let passwordField;
   try {
-    browser = await getChromium().launch({ headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
-    const context = await browser.newContext();
-    const page = await context.newPage();
+    await pruneSessions();
+    if (sessions.size >= MAX_SESSIONS) throw new Error('حداکثر ' + MAX_SESSIONS + ' نشست مرورگر هم‌زمان مجاز است.');
+    const config = SUPPLIERS[supplier];
+    if (!config) throw new Error('تأمین‌کننده ناشناخته است.');
+    if (typeof username !== 'string' || !username.trim() ||
+        typeof password !== 'string' || !password) {
+      throw new Error('نام کاربری و رمز عبور الزامی است.');
+    }
+
     const id = require('node:crypto').randomUUID();
-    session = { id, supplier, browser, context, page, state: 'running',
-      message: 'در حال باز کردن صفحه ورود تأمین‌کننده.', startedAt: new Date().toISOString(), startedAtMs: Date.now() };
+    session = { id, supplier, browser: null, context: null, page: null, state: 'starting',
+      cancelRequested: false, message: 'در حال باز کردن صفحه ورود تأمین‌کننده.',
+      startedAt: new Date().toISOString(), startedAtMs: Date.now() };
     sessions.set(id, session);
     expireSessionLater(session);
+
+    const chromium = options.chromium || getChromium();
+    browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+    session.browser = browser;
+    if (session.cancelRequested) {
+      await browser.close().catch(() => {});
+      sessions.delete(id);
+      session.state = 'stopped';
+      return { active: false, state: 'stopped', message: 'نشست هنگام راه‌اندازی بسته شد.' };
+    }
+
+    context = await browser.newContext();
+    session.context = context;
+    if (session.cancelRequested) {
+      await context.close().catch(() => {});
+      await browser.close().catch(() => {});
+      sessions.delete(id);
+      session.state = 'stopped';
+      return { active: false, state: 'stopped', message: 'نشست هنگام راه‌اندازی بسته شد.' };
+    }
+
+    const page = await context.newPage();
+    session.page = page;
+    if (session.cancelRequested) {
+      await context.close().catch(() => {});
+      await browser.close().catch(() => {});
+      sessions.delete(id);
+      session.state = 'stopped';
+      return { active: false, state: 'stopped', message: 'نشست هنگام راه‌اندازی بسته شد.' };
+    }
+
     await page.goto(config.loginUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
     passwordField = page.locator('input[type="password"]').first();
     await passwordField.waitFor({ state: 'visible', timeout: 12000 });
@@ -145,24 +197,35 @@ async function startSupplierSession({ supplier, username, password }) {
       session.state = 'needs_human';
       session.message = 'تأیید انسانی لازم است؛ CAPTCHA یا OTP را مدیر در همین صفحه تکمیل کند.';
     } else {
+      session.state = 'running';
       session.message = 'درخواست ورود فرستاده شد؛ وضعیت حساب را مدیر بررسی کند.';
     }
     return safeStatus(session);
   } catch (error) {
-    if (!session) { if (browser) await browser.close().catch(() => {}); throw new Error('مرورگر تأمین‌کننده اجرا نشد؛ تنظیمات سرور را بررسی کنید.'); }
+    if (session?.cancelRequested) {
+      if (context) await context.close().catch(() => {});
+      if (browser) await browser.close().catch(() => {});
+      if (sessions.get(session.id) === session) sessions.delete(session.id);
+      session.state = 'stopped';
+      return { active: false, state: 'stopped', message: 'نشست هنگام راه‌اندازی بسته شد.' };
+    }
+    if (!session) {
+      if (browser) await browser.close().catch(() => {});
+      throw new Error(error.message || 'مرورگر تأمین‌کننده اجرا نشد؛ تنظیمات سرور را بررسی کنید.');
+    }
     await passwordField?.fill('').catch(() => {});
     await userField?.fill('').catch(() => {});
     session.state = 'needs_attention';
-    session.url = session.page.url();
-    session.title = await session.page.title().catch(() => '');
+    session.url = session.page?.url?.() || null;
+    session.title = await session.page?.title?.().catch(() => '') || '';
     session.message = 'ورود خودکار با ساختار فعلی صفحه کامل نشد؛ بررسی انسانی لازم است.';
     return safeStatus(session);
   } finally {
     await passwordField?.fill('').catch(() => {});
     await userField?.fill('').catch(() => {});
-    // Drop references to credentials immediately; they are not retained.
     username = '';
     password = '';
+    startInProgress = false;
   }
 }
 
@@ -170,9 +233,27 @@ async function getOperatorSession(id) {
   await pruneSessions();
   const session = sessions.get(id);
   if (!session) return null;
-  session.url = session.page.url();
-  session.title = await session.page.title().catch(() => '');
+  if (session.state !== 'starting' && session.state !== 'stopping') {
+    session.url = session.page.url();
+    session.title = await session.page.title().catch(() => '');
+  }
   return safeStatus(session);
+}
+
+async function getActiveOperatorSession() {
+  await pruneSessions();
+  const session = [...sessions.values()].at(-1);
+  if (!session) return null;
+  return getOperatorSession(session.id);
+}
+
+async function inspectActiveOperatorSession() {
+  const session = await getActiveOperatorSession();
+  if (!session) return null;
+  if (session.state === 'starting' || session.state === 'stopping') {
+    throw new Error('نشست هنوز آمادهٔ بررسی نیست؛ کمی صبر کنید.');
+  }
+  return inspectOperatorSession(session.id);
 }
 
 async function inspectOperatorSession(id) {
@@ -246,11 +327,18 @@ async function stopOperatorSession(id) {
   await pruneSessions();
   const session = sessions.get(id);
   if (!session) return false;
-  sessions.delete(id);
-  session.state = 'stopped';
-  await session.browser.close().catch(() => {});
-  return true;
+  return closeSession(session);
+}
+
+async function stopActiveOperatorSession() {
+  await pruneSessions();
+  const active = [...sessions.values()];
+  if (!active.length) return false;
+  let stopped = true;
+  for (const session of active) stopped = await closeSession(session) && stopped;
+  return stopped;
 }
 
 module.exports = { SUPPLIERS, hasHumanVerificationText, isTransactionAction, isSafeClickLabel,
-  startSupplierSession, getOperatorSession, inspectOperatorSession, performOperatorAction, stopOperatorSession };
+  startSupplierSession, getOperatorSession, getActiveOperatorSession, inspectOperatorSession,
+  inspectActiveOperatorSession, performOperatorAction, stopOperatorSession, stopActiveOperatorSession };

@@ -2,7 +2,58 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { SUPPLIERS, hasHumanVerificationText, isTransactionAction, isSafeClickLabel } = require('../src/operator-agent');
+const {
+  SUPPLIERS, hasHumanVerificationText, isTransactionAction, isSafeClickLabel,
+  startSupplierSession, getActiveOperatorSession, inspectActiveOperatorSession,
+  stopActiveOperatorSession
+} = require('../src/operator-agent');
+
+function makeFakeChromium(options = {}) {
+  const state = { connected: true, contextCloseCount: 0, browserCloseCount: 0, gotoCount: 0 };
+  let currentUrl = 'about:blank';
+  const page = {
+    async goto(url) {
+      currentUrl = url;
+      state.gotoCount += 1;
+      options.onGoto?.();
+      if (options.gotoGate) await options.gotoGate;
+    },
+    url: () => currentUrl,
+    title: async () => 'Fake supplier test page',
+    isClosed: () => false,
+    async screenshot() { return Buffer.from('fake-screenshot'); },
+    async evaluate() { return { title: 'Fake supplier test page', text: '', frames: '', fields: '', inputs: [] }; },
+    locator() {
+      const locator = {
+        first() { return this; },
+        filter() { return this; },
+        async waitFor() {},
+        async fill() {},
+        async count() { return 0; }
+      };
+      return locator;
+    }
+  };
+  const context = {
+    async newPage() { return page; },
+    async close() { state.contextCloseCount += 1; }
+  };
+  const browser = {
+    async newContext() { return context; },
+    isConnected() { return state.connected; },
+    async close() {
+      state.browserCloseCount += 1;
+      if (options.closeFailsOnce && state.browserCloseCount === 1) throw new Error('mock close failure');
+      state.connected = false;
+    }
+  };
+  const chromium = { async launch() { return browser; } };
+  return { chromium, state, page };
+}
+
+function credentials(supplier = 'parto') {
+  return { supplier, username: 'fake-local-user', password: 'fake-local-password' };
+}
 
 test('only approved supplier origins are configured', () => {
   assert.deepEqual(Object.keys(SUPPLIERS).sort(), ['alibaba', 'irantkt', 'parto']);
@@ -29,7 +80,7 @@ test('browser operator stays disabled unless explicitly enabled', async () => {
   delete process.env.OPERATOR_BROWSER_ENABLED;
   try {
     await assert.rejects(
-      require('../src/operator-agent').startSupplierSession({ supplier: 'parto', username: 'test', password: 'test' }),
+      startSupplierSession(credentials(), { chromium: makeFakeChromium().chromium }),
       /هنوز روی سرور فعال نشده/
     );
   } finally {
@@ -42,12 +93,105 @@ test('unknown supplier is rejected before browser launch', async () => {
   const previous = process.env.OPERATOR_BROWSER_ENABLED;
   process.env.OPERATOR_BROWSER_ENABLED = 'true';
   try {
-    await assert.rejects(
-      require('../src/operator-agent').startSupplierSession({ supplier: 'unknown', username: 'test', password: 'test' }),
-      /تأمین‌کننده ناشناخته/
-    );
+    const fake = makeFakeChromium();
+    await assert.rejects(startSupplierSession(credentials('unknown'), { chromium: fake.chromium }), /تأمین‌کننده ناشناخته/);
+    assert.equal(fake.state.gotoCount, 0);
   } finally {
     if (previous === undefined) delete process.env.OPERATOR_BROWSER_ENABLED;
     else process.env.OPERATOR_BROWSER_ENABLED = previous;
   }
+});
+
+test('active session is recovered after refresh, closed without its id, and can be restarted', async t => {
+  const previous = process.env.OPERATOR_BROWSER_ENABLED;
+  process.env.OPERATOR_BROWSER_ENABLED = 'true';
+  const first = makeFakeChromium();
+  const second = makeFakeChromium();
+  t.after(async () => {
+    await stopActiveOperatorSession();
+    if (previous === undefined) delete process.env.OPERATOR_BROWSER_ENABLED;
+    else process.env.OPERATOR_BROWSER_ENABLED = previous;
+  });
+
+  const started = await startSupplierSession(credentials(), { chromium: first.chromium });
+  assert.equal(started.active, true);
+  assert.equal(started.state, 'running');
+
+  // A refreshed panel has no id in its JavaScript memory; the server resolves it.
+  const recovered = await getActiveOperatorSession();
+  assert.equal(recovered.id, started.id);
+  assert.equal(recovered.supplier, 'parto');
+  const inspected = await inspectActiveOperatorSession();
+  assert.equal(inspected.id, started.id);
+  assert.equal(inspected.screenshot, Buffer.from('fake-screenshot').toString('base64'));
+
+  const stopped = await stopActiveOperatorSession();
+  assert.equal(stopped, true);
+  assert.equal(first.state.contextCloseCount, 1);
+  assert.equal(first.state.browserCloseCount, 1);
+  assert.equal(await getActiveOperatorSession(), null);
+
+  const restarted = await startSupplierSession(credentials(), { chromium: second.chromium });
+  assert.equal(restarted.active, true);
+  assert.notEqual(restarted.id, started.id);
+  assert.equal(await stopActiveOperatorSession(), true);
+  assert.equal(second.state.browserCloseCount, 1);
+});
+
+test('a failed Chromium close remains visible and can be retried', async t => {
+  const previous = process.env.OPERATOR_BROWSER_ENABLED;
+  process.env.OPERATOR_BROWSER_ENABLED = 'true';
+  const fake = makeFakeChromium({ closeFailsOnce: true });
+  t.after(async () => {
+    await stopActiveOperatorSession();
+    if (previous === undefined) delete process.env.OPERATOR_BROWSER_ENABLED;
+    else process.env.OPERATOR_BROWSER_ENABLED = previous;
+  });
+
+  await startSupplierSession(credentials(), { chromium: fake.chromium });
+  assert.equal(await stopActiveOperatorSession(), false);
+  const status = await getActiveOperatorSession();
+  assert.equal(status.active, true);
+  assert.equal(status.state, 'needs_attention');
+  assert.match(status.message, /دوباره تلاش/);
+
+  assert.equal(await stopActiveOperatorSession(), true);
+  assert.equal(await getActiveOperatorSession(), null);
+  assert.equal(fake.state.browserCloseCount, 2);
+});
+
+test('concurrent starts are rejected and a disconnected session is cleaned safely', async t => {
+  const previous = process.env.OPERATOR_BROWSER_ENABLED;
+  process.env.OPERATOR_BROWSER_ENABLED = 'true';
+  let releaseGoto;
+  let markGoto;
+  const gotoGate = new Promise(resolve => { releaseGoto = resolve; });
+  const gotoStarted = new Promise(resolve => { markGoto = resolve; });
+  const first = makeFakeChromium({ gotoGate, onGoto: markGoto });
+  const duplicate = makeFakeChromium();
+  t.after(async () => {
+    releaseGoto();
+    await stopActiveOperatorSession();
+    if (previous === undefined) delete process.env.OPERATOR_BROWSER_ENABLED;
+    else process.env.OPERATOR_BROWSER_ENABLED = previous;
+  });
+
+  const startPromise = startSupplierSession(credentials(), { chromium: first.chromium });
+  await gotoStarted;
+  await assert.rejects(
+    startSupplierSession(credentials('alibaba'), { chromium: duplicate.chromium }),
+    /در حال راه‌اندازی/
+  );
+  assert.equal(duplicate.state.gotoCount, 0);
+  releaseGoto();
+  await startPromise;
+
+  first.state.connected = false;
+  assert.equal(await getActiveOperatorSession(), null);
+  assert.equal(first.state.browserCloseCount, 1);
+
+  const recovered = makeFakeChromium();
+  const restarted = await startSupplierSession(credentials('alibaba'), { chromium: recovered.chromium });
+  assert.equal(restarted.active, true);
+  await stopActiveOperatorSession();
 });

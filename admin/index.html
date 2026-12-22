@@ -123,6 +123,7 @@
       form.hidden = false;
       document.getElementById('dashboard-preview').hidden = true;
       if (text) message.textContent = text;
+      resetOperatorUi();
     }
 
     function showSignedIn(username) {
@@ -143,6 +144,7 @@
         const data = await response.json().catch(() => ({}));
         if (response.ok && data.authenticated === true && data.username === 'khonjparvaz') {
           showSignedIn(data.username);
+          await refreshOperatorStatus({ silent: true });
           return true;
         }
         if (wasAuthenticated) {
@@ -175,6 +177,7 @@
         if (!response.ok) throw new Error(data.error || 'ورود انجام نشد.');
         document.getElementById('password').value = '';
         showSignedIn(data.username || 'khonjparvaz');
+        await refreshOperatorStatus({ silent: true });
         message.textContent = 'نشست ورود ایجاد شد. برای پایان امن آن از دکمه خروج استفاده کنید.';
       } catch (error) {
         message.textContent = error.message || 'ارتباط با سرور برقرار نشد.';
@@ -203,13 +206,86 @@
     });
 
     let operatorSessionId = null;
+    let operatorStartPending = false;
     const opMessage = document.getElementById('op-message');
+    const operatorStartButton = document.getElementById('op-start');
+    const operatorInspectButton = document.getElementById('op-inspect');
+    const operatorStopButton = document.getElementById('op-stop');
+    const operatorActionButton = document.getElementById('op-do');
+
     async function operatorRequest(path, options = {}) {
-      const response = await fetch(API_BASE + path, { credentials: 'include', cache: 'no-store', ...options });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || 'درخواست اپراتور ناموفق بود.');
-      return data;
+      const controller = new AbortController();
+      const callerSignal = options.signal;
+      const timeout = callerSignal ? null : window.setTimeout(() => controller.abort(), 15000);
+      try {
+        const requestOptions = { ...options };
+        delete requestOptions.signal;
+        const response = await fetch(API_BASE + path, {
+          credentials: 'include', cache: 'no-store', ...requestOptions,
+          signal: callerSignal || controller.signal
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'درخواست اپراتور ناموفق بود.');
+        return data;
+      } finally {
+        if (timeout !== null) window.clearTimeout(timeout);
+      }
     }
+
+    function operatorErrorText(error, fallback) {
+      if (error?.name === 'AbortError') return 'زمان انتظار پاسخ سرور تمام شد؛ وضعیت نشست را تازه‌سازی کنید.';
+      if (error?.message === 'Failed to fetch') return 'ارتباط با سرور برقرار نشد؛ نشست را تازه‌سازی کنید و پیش از شروع دوباره وضعیت را بررسی کنید.';
+      return error?.message || fallback;
+    }
+
+    function updateOperatorControls() {
+      const active = Boolean(operatorSessionId);
+      operatorStartButton.disabled = operatorStartPending || active;
+      operatorInspectButton.disabled = !active;
+      operatorStopButton.disabled = !active;
+      operatorActionButton.disabled = !active;
+    }
+
+    function resetOperatorUi(message) {
+      operatorSessionId = null;
+      updateOperatorControls();
+      const shot = document.getElementById('op-shot');
+      shot.removeAttribute('src');
+      shot.hidden = true;
+      document.getElementById('op-details').textContent = 'هنوز تصویری دریافت نشده است.';
+      if (message) opMessage.textContent = message;
+    }
+
+    function renderOperator(data) {
+      if (!data || data.active === false || !data.id) {
+        resetOperatorUi(data?.message || 'نشست فعالی وجود ندارد.');
+        return;
+      }
+      operatorSessionId = data.id;
+      updateOperatorControls();
+      opMessage.textContent = data.message || ('وضعیت: ' + (data.state || 'فعال'));
+      const shot = document.getElementById('op-shot');
+      if (data.screenshot) {
+        shot.src = 'data:image/jpeg;base64,' + data.screenshot;
+        shot.hidden = false;
+      }
+      if (data.title || data.text || data.inputs) {
+        const fields = (data.inputs || []).map(x => '#' + x.index + ' ' + x.tag + ' type=' + x.type + ' name=' + x.name + ' id=' + x.id + ' placeholder=' + x.placeholder + ' label=' + x.label).join('\n');
+        document.getElementById('op-details').textContent = (data.title || '') + '\n' + (data.text || data.message || '') + '\n\nفیلدها:\n' + fields;
+      }
+    }
+
+    async function refreshOperatorStatus(options = {}) {
+      try {
+        const data = await operatorRequest('/api/admin/operator/active');
+        renderOperator(data);
+        return data;
+      } catch (error) {
+        if (!options.silent) opMessage.textContent = 'دریافت وضعیت نشست ناموفق بود: ' + operatorErrorText(error, 'خطای ارتباط با سرور');
+        return null;
+      }
+    }
+
     document.getElementById('op-check').addEventListener('click', async () => {
       const checkButton = document.getElementById('op-check');
       checkButton.disabled = true;
@@ -222,24 +298,13 @@
         });
         opMessage.textContent = data.message || 'ارتباط با سرور برقرار است.';
       } catch (error) {
-        opMessage.textContent = 'آزمایش ارتباط ناموفق بود: ' + (error.message || 'خطای ارتباط');
+        opMessage.textContent = 'آزمایش ارتباط ناموفق بود: ' + operatorErrorText(error, 'خطای ارتباط');
       } finally {
         checkButton.disabled = false;
       }
     });
-    function renderOperator(data) {
-      operatorSessionId = data.id || operatorSessionId;
-      opMessage.textContent = data.message || ('وضعیت: ' + data.state);
-      document.getElementById('op-inspect').disabled = !operatorSessionId;
-      document.getElementById('op-stop').disabled = !operatorSessionId;
-      document.getElementById('op-do').disabled = !operatorSessionId;
-      const shot = document.getElementById('op-shot');
-      if (data.screenshot) { shot.src = 'data:image/jpeg;base64,' + data.screenshot; shot.hidden = false; }
-      const fields = (data.inputs || []).map(x => '#' + x.index + ' ' + x.tag + ' type=' + x.type + ' name=' + x.name + ' id=' + x.id + ' placeholder=' + x.placeholder + ' label=' + x.label).join('\n');
-      document.getElementById('op-details').textContent = (data.title || '') + '\n' + (data.text || data.message || '') + '\n\nفیلدها:\n' + fields;
-    }
-    document.getElementById('op-start').addEventListener('click', async () => {
-      const btn = document.getElementById('op-start');
+
+    operatorStartButton.addEventListener('click', async () => {
       const username = document.getElementById('op-username').value.trim();
       const passwordField = document.getElementById('op-password');
       const password = passwordField.value;
@@ -248,10 +313,12 @@
         opMessage.textContent = 'نام کاربری و رمز عبور را وارد کنید.';
         return;
       }
-      btn.disabled = true;
-      document.getElementById('op-inspect').disabled = true;
-      document.getElementById('op-stop').disabled = true;
-      document.getElementById('op-do').disabled = true;
+      if (operatorSessionId) {
+        opMessage.textContent = 'یک نشست مرورگر فعال است؛ ابتدا آن را ببندید.';
+        return;
+      }
+      operatorStartPending = true;
+      updateOperatorControls();
       opMessage.textContent = 'درخواست به سرور ارسال شد؛ در حال باز کردن مرورگر تأمین‌کننده… لطفاً تا یک دقیقه صبر کنید.';
       passwordField.value = '';
       const requestId = window.crypto && typeof window.crypto.randomUUID === 'function'
@@ -272,39 +339,72 @@
           window.clearTimeout(timeout);
         }
         renderOperator(data);
-      } catch (e) {
-        opMessage.textContent = e.name === 'AbortError'
-          ? 'پاسخ سرور بیش از ۶۵ ثانیه طول کشید. صفحه را یک‌بار تازه‌سازی کنید و گزارش را بررسی می‌کنیم.'
-          : e.message === 'Failed to fetch'
-            ? 'ارتباط با سرور برقرار نشد؛ ممکن است درخواست به سرور رسیده باشد. قبل از تلاش دوباره، گزارش اپراتور را بررسی کنید. شناسه پیگیری: ' + requestId
-            : 'شروع نشست ناموفق بود: ' + (e.message || 'خطای ارتباط با سرور');
+      } catch (error) {
+        const message = error.name === 'AbortError'
+          ? 'زمان انتظار شروع نشست تمام شد.'
+          : error.message === 'Failed to fetch'
+            ? 'ارتباط شروع نشست قطع شد؛ ممکن است نشست در سرور فعال شده باشد.'
+            : 'شروع نشست ناموفق بود: ' + operatorErrorText(error, 'خطای ارتباط با سرور');
+        const status = await refreshOperatorStatus({ silent: true });
+        opMessage.textContent = status?.active
+          ? message + ' وضعیت سرور بازیابی شد: ' + (status.message || status.state || 'نشست فعال است.')
+          : message + ' وضعیت نشست فعالی در سرور پیدا نشد.';
       } finally {
         passwordField.value = '';
-        btn.disabled = false;
+        operatorStartPending = false;
+        updateOperatorControls();
       }
     });
-    document.getElementById('op-inspect').addEventListener('click', async () => {
-      if (!operatorSessionId) return;
-      try { renderOperator(await operatorRequest('/api/admin/operator/' + operatorSessionId + '/inspect')); }
-      catch(e) { opMessage.textContent = e.message; }
+
+    operatorInspectButton.addEventListener('click', async () => {
+      try {
+        renderOperator(await operatorRequest('/api/admin/operator/active/inspect'));
+      } catch (error) {
+        opMessage.textContent = 'به‌روزرسانی تصویر و وضعیت ناموفق بود: ' + operatorErrorText(error, 'خطای ارتباط با سرور');
+        await refreshOperatorStatus({ silent: true });
+      }
     });
-    document.getElementById('op-do').addEventListener('click', async () => {
+
+    operatorStopButton.addEventListener('click', async () => {
+      operatorStopButton.disabled = true;
+      opMessage.textContent = 'در حال بستن نشست مرورگر…';
+      try {
+        const result = await operatorRequest('/api/admin/operator/stop', {
+          method: 'POST',
+          headers: {'content-type':'application/json'},
+          body: '{}'
+        });
+        if (result.stopped || !result.active) {
+          resetOperatorUi(result.message || (result.stopped ? 'نشست مرورگر بسته شد.' : 'نشست فعالی وجود ندارد.'));
+        } else if (result.session) {
+          renderOperator(result.session);
+          opMessage.textContent = result.message || 'بستن نشست کامل نشد؛ دوباره تلاش کنید.';
+        } else {
+          await refreshOperatorStatus({ silent: true });
+          opMessage.textContent = result.message || 'بستن نشست کامل نشد؛ وضعیت را تازه‌سازی کنید.';
+        }
+      } catch (error) {
+        const message = operatorErrorText(error, 'خطای ارتباط با سرور');
+        await refreshOperatorStatus({ silent: true });
+        opMessage.textContent = 'بستن نشست ناموفق بود: ' + message;
+      } finally {
+        updateOperatorControls();
+      }
+    });
+
+    operatorActionButton.addEventListener('click', async () => {
       if (!operatorSessionId) return;
       try {
         const body = {type:document.getElementById('op-action').value,selector:document.getElementById('op-selector').value,value:document.getElementById('op-value').value};
-        const data = await operatorRequest('/api/admin/operator/' + operatorSessionId + '/action', {method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+        const data = await operatorRequest('/api/admin/operator/' + operatorSessionId + '/action', {
+          method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)
+        });
         opMessage.textContent = data.message || 'اقدام انجام شد؛ تصویر را به‌روزرسانی کنید.';
-      } catch(e) { opMessage.textContent = e.message; }
+      } catch(error) {
+        opMessage.textContent = 'اقدام روی صفحه انجام نشد: ' + operatorErrorText(error, 'خطای ارتباط با سرور');
+      }
     });
-    document.getElementById('op-stop').addEventListener('click', async () => {
-      if (!operatorSessionId) return;
-      try {
-        await operatorRequest('/api/admin/operator/' + operatorSessionId + '/stop', {method:'POST',headers:{'content-type':'application/json'},body:'{}'});
-        operatorSessionId = null; document.getElementById('op-inspect').disabled = true;
-        document.getElementById('op-stop').disabled = true; document.getElementById('op-do').disabled = true;
-        document.getElementById('op-shot').hidden = true; opMessage.textContent = 'نشست مرورگر بسته شد.';
-      } catch(e) { opMessage.textContent = e.message; }
-    });
+
     checkSession();
     window.setInterval(checkSession, 60000);
     window.addEventListener('focus', checkSession);
