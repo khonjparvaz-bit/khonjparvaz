@@ -543,7 +543,8 @@ async function setSupplierDate(page, field, dateValue, readFields, locatorFor) {
       'برای جلوگیری از انتخاب تاریخ اشتباه متوقف شد. ' +
       JSON.stringify({ expected: selected.expected, monthVisible: selected.monthVisible,
         candidates: selected.candidates, calendarText: selected.calendarText,
-        error: selected.error }).slice(0, 900));
+        visibleHints: selected.visibleHints, rootAncestors: selected.rootAncestors,
+        error: selected.error }).slice(0, 6500));
   }
   await page.waitForTimeout(300);
   const actual = await input.inputValue().catch(() => '');
