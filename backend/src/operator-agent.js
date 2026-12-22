@@ -444,10 +444,6 @@ async function searchAlibabaFlights(query) {
 
   const page = session.page;
   const routeType = query.routeType === 'international' ? 'international' : 'domestic';
-  const routeLabelPattern = routeType === 'international'
-    ? /پروازهای?\s*خارجی|پرواز\s*خارجی|خارجی|international/i
-    : /پروازهای?\s*داخلی|پرواز\s*داخلی|داخلی|domestic/i;
-
   // Keep each input's own label/container text separate. A whole-form parent
   // used to make both origin and destination match the same input.
   const readFields = () => page.evaluate(() => Array.from(document.querySelectorAll('input,select,textarea'))
@@ -456,7 +452,7 @@ async function searchAlibabaFlights(query) {
       const labelledBy = (el.getAttribute('aria-labelledby') || '').split(/\s+/)
         .map(id => document.getElementById(id)?.innerText || '').join(' ');
       const root = el.closest('label,.ant-form-item,.el-form-item,.form-group,.form-field,[class*="field"],[class*="Field"]');
-      const rootText = root?.innerText || '';
+      const rootText = root && root.querySelectorAll('input,select,textarea').length === 1 ? root.innerText : '';
       const parentText = el.parentElement?.querySelectorAll('input,select,textarea').length === 1
         ? (el.parentElement?.innerText || '') : '';
       const primary = [el.name, el.id, el.placeholder, el.getAttribute('aria-label'), labels, labelledBy]
