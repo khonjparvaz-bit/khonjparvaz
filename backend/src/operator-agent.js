@@ -334,7 +334,7 @@ async function performOperatorAction(id, action) {
       if (!hit) return null;
       const control = hit.closest('button,a,input[type="submit"],input[type="button"],[role="button"]') || hit;
       const label = [control.innerText, control.textContent, control.getAttribute('aria-label'),
-        control.getAttribute('title'), control.value].filter(Boolean).join(' ').replace(/\\s+/g, ' ').trim().slice(0, 500);
+        control.getAttribute('title'), control.value].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim().slice(0, 500);
       const href = control.getAttribute('href') || '';
       const formAction = control.form?.getAttribute('action') || '';
       return { label, href, formAction, tag: control.tagName.toLowerCase(),
@@ -357,7 +357,7 @@ async function performOperatorAction(id, action) {
       throw new Error('انتخابگر صفحه معتبر نیست.');
     const target = session.page.locator(action.selector).first();
     if (action.type === 'click') {
-    const safety = await target.evaluate(el => {
+      const safety = await target.evaluate(el => {
       const control = el.closest('button,a,input[type="submit"],[role="button"]') || el;
       const label = [control.innerText, control.getAttribute('aria-label'), control.getAttribute('title'), control.value]
         .filter(Boolean).join(' ').toLowerCase();
@@ -365,8 +365,8 @@ async function performOperatorAction(id, action) {
       const formAction = control.form?.getAttribute('action') || '';
       return { label, href, formAction, name: control.getAttribute('name') || '', id: control.id || '',
         type: (control.getAttribute('type') || '').toLowerCase() };
-    }).catch(() => ({ label: '', href: '', formAction: '', name: '', id: '' }));
-    if (isTransactionAction([safety.label, safety.href, safety.formAction, safety.name, safety.id].join(' ')))
+      }).catch(() => ({ label: '', href: '', formAction: '', name: '', id: '' }));
+      if (isTransactionAction([safety.label, safety.href, safety.formAction, safety.name, safety.id].join(' ')))
       throw new Error('رزرو، خرید، پرداخت، صدور، استرداد و لغو از اپراتور مرورگر مجاز نیستند.');
     if (!isSafeClickLabel(safety.label))
       throw new Error('کلیک فقط برای ورود، جست‌وجو یا تکمیل تأیید انسانی مجاز است.');
