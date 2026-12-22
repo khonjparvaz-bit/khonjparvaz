@@ -507,15 +507,19 @@ async function setSupplierDate(page, field, dateValue, readFields, locatorFor) {
     // keeping day-cell selection scoped to the actual calendar grid.
     const popupText = popupRoots.map(el => normalize(el.innerText || el.textContent)).join(' ');
     const pageCalendarText = normalize(document.body?.innerText || '');
-    const jalaliCalendar = allVisible.find(el => /calendar\\s+is-jalali/i.test(String(el.className || '')));
+    const jalaliCalendar = allVisible.find(el => el.classList?.contains('calendar') && el.classList?.contains('is-jalali'));
     const jalaliCalendarText = normalize(jalaliCalendar?.innerText || '');
     const gregorianYear = dateValue.slice(0, 4);
     const inputConfirmsYear = normalize(currentValue).includes(pYear) ||
       normalize(currentValue).includes(gregorianYear);
-    const monthVisible = (rootText.includes(pMonth) && rootText.includes(pYear)) ||
-      (popupText.includes(pMonth) && popupText.includes(pYear)) ||
-      (pageCalendarText.includes(pMonth) && pageCalendarText.includes(pYear)) ||
-      (jalaliCalendarText.includes(pMonth) && inputConfirmsYear);
+    // Alibaba's Jalali calendar header exposes the month but not the year.
+    // The requested Gregorian date is converted to Jalali above; we scope the
+    // click to that calendar's own grid and verify the resulting input value
+    // against the full requested date immediately after selection.
+    const monthVisible = jalaliCalendarText.includes(pMonth) ||
+      (rootText.includes(pMonth) && (rootText.includes(pYear) || inputConfirmsYear)) ||
+      (popupText.includes(pMonth) && (popupText.includes(pYear) || inputConfirmsYear)) ||
+      (pageCalendarText.includes(pMonth) && (pageCalendarText.includes(pYear) || inputConfirmsYear));
 
     const digitForms = new Set([pDay, String(Number(pDay)), String(Number(pDay)).padStart(2,'0')]);
     const cellRoot = jalaliCalendar?.querySelector('.calendar-grid') || root;
