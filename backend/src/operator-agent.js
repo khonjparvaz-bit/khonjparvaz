@@ -539,14 +539,25 @@ async function searchAlibabaFlights(query) {
       .filter((value, index, all) => all.indexOf(value) === index).slice(0, 80);
     return { title: document.title, text, blocks };
   });
-  const resultEvidence = visible.blocks.length > 0 ||
-    (/قیمت|مبلغ|تومان|ریال|پرواز|ساعت|ظرفیت|موجود/.test(visible.text) &&
-      /شیراز|تهران/.test(visible.text));
-  if (!resultEvidence) throw new Error('علی‌بابا فرم را پذیرفت، اما فهرست نتیجه قابل تأیید دریافت نشد؛ داشبورد یا متن عمومی به‌عنوان پرواز نمایش داده نمی‌شود.');
+  const normalizeRouteText = value => String(value || '').trim()
+    .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').toLocaleLowerCase('fa');
+  const pageText = normalizeRouteText(visible.text);
+  const routeVisible = [query.origin, query.destination].every(city =>
+    pageText.includes(normalizeRouteText(city)));
+  const pricedFlightBlocks = visible.blocks.filter(block => {
+    const value = normalizeRouteText(block);
+    const hasTime = /(?:^|\\s)\\d{1,2}:\\d{2}(?:\\s|$)/.test(value);
+    const hasPrice = /[\\d,٬]{5,}\\s*(?:تومان|ریال)|(?:تومان|ریال)\\s*[\\d,٬]{5,}/.test(value);
+    const hasFlightClue = /پرواز|هواپیم|\\b(?:\u200e?\d{1,2})\\b/.test(value);
+    return hasTime && hasPrice && hasFlightClue;
+  });
+  if (!routeVisible || pricedFlightBlocks.length === 0) {
+    throw new Error('علی‌بابا هنوز نتیجه‌ای شامل مسیر انتخابی، ساعت پرواز و قیمت قابل تشخیص ارائه نکرده است؛ اطلاعات عمومی یا داشبورد به‌عنوان نتیجه پرواز نمایش داده نمی‌شود.');
+  }
   session.url = page.url();
   session.title = visible.title;
   return { supplier: 'alibaba', live: true, searchedAt: new Date().toISOString(),
-    resultText: visible.text, resultBlocks: visible.blocks, url: new URL(page.url()).origin + new URL(page.url()).pathname };
+    resultText: visible.text, resultBlocks: pricedFlightBlocks, url: new URL(page.url()).origin + new URL(page.url()).pathname };
 }
 
 module.exports = { searchAlibabaFlights, SUPPLIERS, hasHumanVerificationText, isTransactionAction, isSafeClickLabel,
