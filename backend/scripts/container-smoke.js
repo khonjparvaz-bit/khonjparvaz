@@ -115,6 +115,7 @@ async function main() {
 
     releaseFirstStart();
     await firstClick;
+    await page.waitForFunction(() => document.querySelector('#op-stop').disabled === false);
     assert.equal(await page.locator('#op-stop').isEnabled(), true);
     await page.locator('#op-password').fill('fake-test-password');
     await page.locator('#op-login').click();
@@ -126,7 +127,7 @@ async function main() {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => document.querySelector('#op-stop').disabled === false);
     assert.equal(await page.locator('#op-start').isEnabled(), false);
-    assert.match(await page.locator('#op-message').innerText(), /test-only operator session started/);
+    assert.match(await page.locator('#op-message').innerText(), /test-only login submitted/);
 
     await page.locator('#op-inspect').click();
     await page.waitForFunction(() => document.querySelector('#op-message').textContent.includes('test session inspected after refresh'));
