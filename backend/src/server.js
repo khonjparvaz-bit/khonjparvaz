@@ -90,6 +90,8 @@ function writeOperatorStartLog({ requestId, phase, status, startedAt, supplier }
   process.stdout.write(JSON.stringify(record) + '\n');
 }
 
+let latestAlibabaPreview = null;
+
 const server = http.createServer(async (req, res) => {
   const pathName = (req.url || '').split('?')[0];
   const isOperatorStartRequest = req.method === 'POST' && pathName === '/api/admin/operator/start';
@@ -110,6 +112,15 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'GET' && pathName === '/health')
     return send(res, 200, { ok: true, service: 'khonjparvaz-backend' });
+
+  // Read-only, short-lived preview of the latest admin-triggered Alibaba search.
+  if (req.method === 'GET' && pathName === '/api/flights/preview') {
+    if (process.env.APP_ENV !== 'staging' || !latestAlibabaPreview ||
+        Date.now() - Date.parse(latestAlibabaPreview.searchedAt) > 30 * 60 * 1000) {
+      return send(res, 404, { available: false, message: 'هنوز نتیجه زنده تازه‌ای برای نمایش وجود ندارد.' });
+    }
+    return send(res, 200, { available: true, dataMode: 'supplier-preview', ...latestAlibabaPreview });
+  }
 
   // Authenticated connectivity probe only: this route never launches a supplier browser.
   if (req.method === 'POST' && pathName === '/api/admin/operator/check')
@@ -275,6 +286,11 @@ const server = http.createServer(async (req, res) => {
         return send(res, 400, { error: 'اطلاعات جست‌وجوی پرواز معتبر نیست.' });
       }
       const result = await searchAlibabaFlights(body);
+      latestAlibabaPreview = {
+        origin: body.origin, destination: body.destination, routeType: body.routeType,
+        departureDate: body.departureDate, tripType: body.tripType, passengers: body.passengers,
+        searchedAt: result.searchedAt, resultBlocks: result.resultBlocks.slice(0, 20)
+      };
       return send(res, 200, result);
     } catch (error) {
       return send(res, 409, { live: false, error: error.message || 'جست‌وجوی علی‌بابا انجام نشد.' });
