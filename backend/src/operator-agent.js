@@ -320,10 +320,43 @@ async function performOperatorAction(id, action) {
   if (!session) throw new Error('نشست اپراتور پیدا نشد.');
   assertSupplierOrigin(session);
   const url = new URL(session.page.url());
-  if (!action || typeof action.selector !== 'string' || !action.selector.trim() || action.selector.length > 300)
-    throw new Error('انتخابگر صفحه معتبر نیست.');
-  const target = session.page.locator(action.selector).first();
-  if (action.type === 'click') {
+  if (!action || typeof action !== 'object') throw new Error('نوع اقدام معتبر نیست.');
+  if (action.type === 'clickAt') {
+    const viewport = session.page.viewportSize();
+    const x = Number(action.x);
+    const y = Number(action.y);
+    if (!viewport || !Number.isFinite(x) || !Number.isFinite(y) ||
+        x < 0 || y < 0 || x >= viewport.width || y >= viewport.height) {
+      throw new Error('مختصات کلیک خارج از محدوده تصویر است.');
+    }
+    const safety = await session.page.evaluate(({ x, y }) => {
+      const hit = document.elementFromPoint(x, y);
+      if (!hit) return null;
+      const control = hit.closest('button,a,input[type="submit"],input[type="button"],[role="button"]') || hit;
+      const label = [control.innerText, control.textContent, control.getAttribute('aria-label'),
+        control.getAttribute('title'), control.value].filter(Boolean).join(' ').replace(/\\s+/g, ' ').trim().slice(0, 500);
+      const href = control.getAttribute('href') || '';
+      const formAction = control.form?.getAttribute('action') || '';
+      return { label, href, formAction, tag: control.tagName.toLowerCase(),
+        role: control.getAttribute('role') || '', clickable: control.matches('button,a,input,[role="button"]') ||
+          control.hasAttribute('onclick') || getComputedStyle(control).cursor === 'pointer' };
+    }, { x, y }).catch(() => null);
+    if (!safety || !safety.clickable) throw new Error('در این نقطه دکمه قابل کلیکی پیدا نشد.');
+    if (isTransactionAction([safety.label, safety.href, safety.formAction].join(' ')))
+      throw new Error('رزرو، خرید، پرداخت، صدور، استرداد و لغو از اپراتور مرورگر مجاز نیستند.');
+    if (!isSafeClickLabel(safety.label))
+      throw new Error('کلیک فقط برای ورود، جست‌وجو یا تکمیل تأیید انسانی مجاز است.');
+    for (const destination of [safety.href, safety.formAction].filter(Boolean)) {
+      const resolved = new URL(destination, url.origin);
+      if (resolved.protocol !== 'https:' || resolved.hostname !== url.hostname)
+        throw new Error('ارسال فرم یا انتقال به دامنه دیگر مجاز نیست.');
+    }
+    await session.page.mouse.click(x, y);
+  } else {
+    if (typeof action.selector !== 'string' || !action.selector.trim() || action.selector.length > 300)
+      throw new Error('انتخابگر صفحه معتبر نیست.');
+    const target = session.page.locator(action.selector).first();
+    if (action.type === 'click') {
     const safety = await target.evaluate(el => {
       const control = el.closest('button,a,input[type="submit"],[role="button"]') || el;
       const label = [control.innerText, control.getAttribute('aria-label'), control.getAttribute('title'), control.value]
@@ -351,8 +384,9 @@ async function performOperatorAction(id, action) {
     if (!['Tab','Escape','ArrowDown','ArrowUp'].includes(action.value))
       throw new Error('کلید مجاز نیست.');
     await target.press(action.value, { timeout: 8000 });
-  } else {
-    throw new Error('نوع عملیات پشتیبانی نمی‌شود.');
+    } else {
+      throw new Error('نوع عملیات پشتیبانی نمی‌شود.');
+    }
   }
   await session.page.waitForTimeout(700);
   await refreshHumanVerification(session);
