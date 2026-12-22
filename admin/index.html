@@ -81,6 +81,22 @@
           <div class="tile"><b>گزارش‌های مالی</b><span>فروش، کمیسیون، سود، کنسلی و استرداد</span></div>
           <div class="tile"><b>تنظیمات و کاربران</b><span>مدیریت دسترسی‌ها، ثبت رویدادها و توقف اضطراری اپراتور</span></div>
         </div>
+
+        <section class="operator" id="alibaba-live-search">
+          <h2>جست‌وجوی زنده پرواز علی‌بابا</h2>
+          <p class="muted">این بخش فقط از نشست فعال علی‌بابا استفاده می‌کند و خرید یا صدور بلیت انجام نمی‌دهد.</p>
+          <div class="operator-grid">
+            <label>نوع مسیر<select id="ali-route"><option value="domestic">داخلی</option><option value="international">خارجی</option></select></label>
+            <label>مبدأ<input id="ali-origin" placeholder="مثلاً تهران" required></label>
+            <label>مقصد<input id="ali-destination" placeholder="مثلاً مشهد" required></label>
+            <label>تاریخ رفت<input id="ali-date" type="date" required></label>
+            <label>تعداد مسافر<input id="ali-passengers" type="number" min="1" max="9" value="1"></label>
+            <label>نوع سفر<select id="ali-trip"><option value="one">یک‌طرفه</option><option value="round">رفت‌وبرگشت</option></select></label>
+            <label id="ali-return-wrap" hidden>تاریخ برگشت<input id="ali-return" type="date"></label>
+          </div>
+          <button id="ali-search" type="button">جست‌وجوی پرواز در علی‌بابا</button>
+          <div class="operator-output"><div><b>نتایج قابل مشاهده تأمین‌کننده</b><pre id="ali-results">هنوز جست‌وجویی انجام نشده است.</pre></div><div><b>وضعیت</b><pre id="ali-status">منتظر جست‌وجو…</pre></div></div>
+        </section>
         <section class="operator" id="operator-panel">
           <h2>اپراتور مرورگری تأمین‌کنندگان</h2>
           <p class="muted">ورود و کنترل دستی مرورگر در محیط امن پنل. ابتدا نشست را باز کنید، سپس فرم ورود را ارسال کنید. کد امنیتی و رمز یک‌بارمصرف را مدیر تکمیل می‌کند.</p>
@@ -479,6 +495,44 @@
       } catch(error) {
         opMessage.textContent = 'اقدام روی صفحه انجام نشد: ' + operatorErrorText(error, 'خطای ارتباط با سرور');
       }
+    });
+
+
+    document.getElementById('ali-trip').addEventListener('change', () => {
+      document.getElementById('ali-return-wrap').hidden = document.getElementById('ali-trip').value !== 'round';
+    });
+    document.getElementById('ali-search').addEventListener('click', async () => {
+      const button = document.getElementById('ali-search');
+      const status = document.getElementById('ali-status');
+      const results = document.getElementById('ali-results');
+      const tripType = document.getElementById('ali-trip').value;
+      const body = {
+        routeType: document.getElementById('ali-route').value,
+        origin: document.getElementById('ali-origin').value.trim(),
+        destination: document.getElementById('ali-destination').value.trim(),
+        departureDate: document.getElementById('ali-date').value,
+        passengers: Number(document.getElementById('ali-passengers').value),
+        tripType,
+        returnDate: document.getElementById('ali-return').value
+      };
+      if (!body.origin || !body.destination || !body.departureDate || (tripType === 'round' && !body.returnDate)) {
+        status.textContent = 'مبدأ، مقصد و تاریخ‌های لازم را وارد کنید.'; return;
+      }
+      button.disabled = true; status.textContent = 'در حال اجرای جست‌وجو در نشست فعال علی‌بابا…';
+      results.textContent = 'در انتظار پاسخ علی‌بابا…';
+      try {
+        const data = await operatorRequest('/api/admin/alibaba/flights/search', {
+          method: 'POST', headers: {'content-type':'application/json'}, body: JSON.stringify(body)
+        });
+        results.textContent = (data.resultBlocks || []).length
+          ? data.resultBlocks.join('\\n\\n----------------\\n\\n')
+          : (data.resultText || 'متن نتیجه‌ای از صفحه دریافت نشد.');
+        status.textContent = 'منبع: علی‌بابا | زمان: ' + data.searchedAt + '\\nصفحه: ' + data.url +
+          '\\nتوجه: متن از صفحه قابل مشاهده خوانده شده؛ قیمت و موجودی باید قبل از فروش دوباره بررسی شود.';
+      } catch (error) {
+        status.textContent = error.message || 'جست‌وجوی زنده انجام نشد.';
+        results.textContent = 'نتیجه زنده دریافت نشد؛ هیچ پرواز آزمایشی جایگزین نشده است.';
+      } finally { button.disabled = false; }
     });
 
     checkSession();
