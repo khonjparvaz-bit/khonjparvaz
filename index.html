@@ -70,7 +70,7 @@ language.addEventListener('change',e=>setLanguage(e.target.value));
 
 const returnField=document.getElementById('returnField'),returnInput=document.getElementById('return');
 const departDisplay=document.getElementById('departDisplay'),returnDisplay=document.getElementById('returnDisplay');
-const faDigits=value=>String(value).replace(/\\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+const faDigits=value=>String(value).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
 const jalaliFormat=new Intl.DateTimeFormat('en-US-u-ca-persian',{year:'numeric',month:'numeric',day:'numeric',timeZone:'UTC'});
 const isoOf=d=>d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0');
 const utcDate=iso=>{const [y,m,d]=iso.split('-').map(Number);return new Date(Date.UTC(y,m-1,d,12))};
