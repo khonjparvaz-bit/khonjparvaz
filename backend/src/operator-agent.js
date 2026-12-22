@@ -424,11 +424,32 @@ async function searchAlibabaFlights(query) {
     throw new Error(session.message);
   }
   const page = session.page;
-  const fields = await page.evaluate(() => Array.from(document.querySelectorAll('input,select,textarea'))
+  let fields = await page.evaluate(() => Array.from(document.querySelectorAll('input,select,textarea'))
     .filter(el => el.getClientRects().length && !el.disabled && el.type !== 'hidden')
     .map((el, index) => ({ index, tag: el.tagName.toLowerCase(), type: el.type || '',
       text: [el.name, el.id, el.placeholder, el.getAttribute('aria-label'),
         el.labels?.[0]?.innerText].filter(Boolean).join(' ').toLowerCase() })));
+  // Alibaba may open on the agency dashboard rather than the flight search form.
+  // Navigate to the domestic-flight module automatically when no route fields exist.
+  const hasRouteFields = () => fields.some(field => /مبدأ|مبدا|origin|from|departure.?city/.test(field.text)) &&
+    fields.some(field => /مقصد|destination|to.?city/.test(field.text));
+  if (!hasRouteFields()) {
+    const moduleLink = page.locator('a:visible,button:visible,[role="button"]:visible')
+      .filter({ hasText: /پرواز داخلی|پروازهای داخلی|داخلی/ }).first();
+    if (await moduleLink.count()) {
+      const label = await moduleLink.innerText().catch(() => '');
+      if (!isTransactionAction(label)) {
+        await moduleLink.click({ timeout: 10000 }).catch(() => {});
+        await page.waitForTimeout(1400);
+        assertSupplierOrigin(session);
+        fields = await page.evaluate(() => Array.from(document.querySelectorAll('input,select,textarea'))
+          .filter(el => el.getClientRects().length && !el.disabled && el.type !== 'hidden')
+          .map((el, index) => ({ index, tag: el.tagName.toLowerCase(), type: el.type || '',
+            text: [el.name, el.id, el.placeholder, el.getAttribute('aria-label'),
+              el.labels?.[0]?.innerText].filter(Boolean).join(' ').toLowerCase() })));
+      }
+    }
+  }
   const find = pattern => fields.find(field => pattern.test(field.text));
   const assignments = [
     [find(/مبدأ|مبدا|origin|from|departure.?city/), query.origin],
