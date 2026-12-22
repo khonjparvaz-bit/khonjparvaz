@@ -72,7 +72,7 @@ test('admin API login, protected routes, session and logout work together', asyn
   assert.match(setCookie, /HttpOnly/i);
   assert.match(setCookie, /Secure/i);
   assert.match(setCookie, /SameSite=Strict/i);
-  assert.match(setCookie, /Max-Age=28800/i);
+  assert.match(setCookie, /Max-Age=2592000/i);
   const cookie = setCookie.split(';')[0];
 
   const me = await fetch(base + '/api/admin/me', { headers: { cookie } });
