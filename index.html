@@ -86,12 +86,12 @@ function calendarPicker(display,input,pop,minDate){
  const render=()=>{
   pop.replaceChildren();
   const tabs=document.createElement('div');tabs.className='dual-calendar-modes';
-  [['jalali','شمسی'],['gregorian','میلادی']].forEach(([v,label])=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.className=mode===v?'active':'';b.onclick=()=>{mode=v;view=input.value?(mode==='jalali'?jalaliParts(utcDate(input.value)):gregorianParts(utcDate(input.value))):(mode==='jalali'?jalaliParts(new Date()):gregorianParts(new Date()));render()};tabs.append(b)});pop.append(tabs);
+  [['jalali','شمسی'],['gregorian','میلادی']].forEach(([v,label])=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.className=mode===v?'active':'';b.onclick=event=>{event.stopPropagation();mode=v;view=input.value?(mode==='jalali'?jalaliParts(utcDate(input.value)):gregorianParts(utcDate(input.value))):(mode==='jalali'?jalaliParts(new Date()):gregorianParts(new Date()));render()};tabs.append(b)});pop.append(tabs);
   const head=document.createElement('div');head.className='dual-calendar-head';
   const prev=document.createElement('button');prev.type='button';prev.textContent='ماه قبل';
   const title=document.createElement('b');title.textContent=mode==='jalali'?jalaliMonths[view.m-1]+' '+faDigits(view.y):new Intl.DateTimeFormat('fa-IR',{calendar:'gregory',month:'long',year:'numeric'}).format(new Date(Date.UTC(view.y,view.m-1,15,12)));
   const next=document.createElement('button');next.type='button';next.textContent='ماه بعد';
-  prev.onclick=()=>{view=monthShift(view.y,view.m,-1);render()};next.onclick=()=>{view=monthShift(view.y,view.m,1);render()};
+  prev.onclick=event=>{event.stopPropagation();view=monthShift(view.y,view.m,-1);render()};next.onclick=event=>{event.stopPropagation();view=monthShift(view.y,view.m,1);render()};
   head.append(prev,title,next);pop.append(head);
   const week=document.createElement('div');week.className='dual-calendar-week';
   (mode==='jalali'?['ش','ی','د','س','چ','پ','ج']:['ی','د','س','چ','پ','ج','ش']).forEach(x=>{const e=document.createElement('span');e.textContent=x;week.append(e)});pop.append(week);
