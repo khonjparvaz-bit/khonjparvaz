@@ -246,14 +246,34 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'POST' && pathName === '/api/flights/search') {
+    // Synthetic inventory is available only in an explicitly configured staging environment.
+    if (process.env.APP_ENV !== 'staging' || process.env.SEARCH_DEMO_ENABLED !== 'true') {
+      return send(res, 503, { dataMode: 'unavailable', error: 'جست‌وجوی زنده هنوز فعال نشده است.' });
+    }
     try {
       const body = await readJson(req);
-      if (!body.origin || !body.destination || !body.departureDate)
-        return send(res, 400, { error: 'origin, destination and departureDate are required' });
+      const validDate = value => {
+        if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+        const date = new Date(value + 'T00:00:00Z');
+        return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+      };
+      if (!body || typeof body.origin !== 'string' || typeof body.destination !== 'string' ||
+          !body.origin.trim() || !body.destination.trim() ||
+          body.origin.length > 80 || body.destination.length > 80 ||
+          body.origin.trim().toLowerCase() === body.destination.trim().toLowerCase() ||
+          !validDate(body.departureDate) || !Number.isInteger(body.passengers) ||
+          body.passengers < 1 || body.passengers > 9) {
+        return send(res, 400, { error: 'مبدأ، مقصد، تاریخ و تعداد مسافران را درست وارد کنید.' });
+      }
+      if (body.tripType !== 'one') {
+        return send(res, 422, { error: 'نمونه آزمایشی فقط جست‌وجوی یک‌طرفه را پشتیبانی می‌کند.' });
+      }
       const result = await searchAcrossSuppliers({ query: body, adapters: [demoAdapter], timeoutMs: 2500,
         sort: body.sort === 'best' ? 'best' : 'cheapest' });
       return send(res, 200, { ...result, warning: 'DEMO DATA ONLY — not live availability, not a quote, and not bookable.' });
-    } catch (error) { return send(res, 400, { error: error.message || 'Bad request' }); }
+    } catch {
+      return send(res, 400, { error: 'درخواست جست‌وجو معتبر نیست.' });
+    }
   }
 
   if (req.method === 'GET' && !pathName.startsWith('/api/')) return serveStatic(req, res, pathName);

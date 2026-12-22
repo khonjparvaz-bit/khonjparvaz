@@ -75,14 +75,67 @@ const requestText={
  en:{same:"Origin and destination must be different.",return:"Return date must be after departure.",summary:"Your quote request is ready. The agency will confirm price and availability.",copy:"Copy request summary",copied:"Request summary copied.",copyFail:"Automatic copy is unavailable; select and copy the text.",whatsapp:"Open request in WhatsApp"},
  ar:{same:"يجب أن يكون مكان المغادرة مختلفاً عن الوصول.",return:"يجب أن يكون تاريخ العودة بعد الذهاب.",summary:"طلب الاستعلام جاهز. ستؤكد الوكالة السعر والتوفر.",copy:"نسخ ملخص الطلب",copied:"تم نسخ ملخص الطلب.",copyFail:"النسخ التلقائي غير متاح؛ حدد النص وانسخه.",whatsapp:"فتح الطلب في واتساب"}
 };
-document.getElementById('flightForm').addEventListener('submit',e=>{
+const searchLabels = {
+ fa:{loading:'در حال جست‌وجو…',unavailable:'جست‌وجوی زنده هنوز فعال نیست. می‌توانید درخواست استعلام را برای پشتیبانی بفرستید.',network:'ارتباط با جست‌وجو برقرار نشد. می‌توانید از پشتیبانی استعلام بگیرید.',empty:'نتیجه‌ای برای این جست‌وجو پیدا نشد.',demo:'داده آزمایشی؛ قیمت و ظرفیت واقعی نیست و امکان خرید ندارد.',price:'قیمت',fee:'کارمزد درگاه',total:'مبلغ نهایی',unsupported:'جست‌وجوی این نوع سفر هنوز فعال نیست.'},
+ en:{loading:'Searching…',unavailable:'Live search is not available yet. You can request a quote from support.',network:'Search could not be reached. You can request a quote from support.',empty:'No results found for this search.',demo:'Test data only; prices and availability are not real and cannot be booked.',price:'Price',fee:'Gateway fee',total:'Total',unsupported:'This trip type is not available yet.'},
+ ar:{loading:'جارٍ البحث…',unavailable:'البحث المباشر غير متاح بعد. يمكنك طلب استعلام من الدعم.',network:'تعذر الاتصال بالبحث. يمكنك طلب استعلام من الدعم.',empty:'لم نعثر على نتائج لهذا البحث.',demo:'بيانات تجريبية فقط؛ الأسعار والتوفر غير حقيقيين ولا يمكن الحجز.',price:'السعر',fee:'رسوم الدفع',total:'الإجمالي',unsupported:'هذا النوع من الرحلات غير متاح بعد.'}
+};
+function searchLocation(value) {
+ const normalized=value.normalize('NFKC').trim().toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک');
+ const aliases={'تهران':'THR','tehran':'THR','طهران':'THR','شیراز':'SYZ','shiraz':'SYZ','شيراز':'SYZ'};
+ return aliases[normalized] || (/^[a-z]{3}$/i.test(normalized) ? normalized.toUpperCase() : value.trim());
+}
+function showFlightResults(notice, data, lang, labels) {
+ if (!Array.isArray(data.results) || !data.results.length) return false;
+ if (data.dataMode !== 'demo' && data.dataMode !== 'supplier') return false;
+ if (data.results.some(item => !item || !Number.isSafeInteger(item.customerPriceToman) ||
+     item.customerPriceToman < 0 || !Number.isSafeInteger(item.gatewayFeeToman) || item.gatewayFeeToman < 0 ||
+     !Number.isSafeInteger(item.amountDueToman) || item.amountDueToman < 0)) return false;
+ const demo=data.dataMode==='demo' || data.results.some(item=>item.isDemo);
+ const number=new Intl.NumberFormat(lang==='fa'?'fa-IR':lang==='ar'?'ar':'en');
+ const unit=lang==='fa'?'تومان':lang==='ar'?'تومان':'toman';
+ notice.replaceChildren();
+ if (demo) {
+   const warning=document.createElement('strong');warning.textContent=labels.demo;notice.appendChild(warning);
+ }
+ const list=document.createElement('ul');
+ for (const item of data.results) {
+   const row=document.createElement('li');
+   const details=[item.airline || '',item.origin || '',item.destination || '',item.departureAt || '',
+     labels.price+': '+number.format(item.customerPriceToman)+' '+unit,
+     labels.fee+': '+number.format(item.gatewayFeeToman)+' '+unit,
+     labels.total+': '+number.format(item.amountDueToman)+' '+unit];
+   if (typeof item.rules==='string') details.push(item.rules);
+   row.textContent=details.filter(Boolean).join(' · ');list.appendChild(row);
+ }
+ notice.appendChild(list);notice.classList.add('show');return true;
+}
+document.getElementById('flightForm').addEventListener('submit',async e=>{
  e.preventDefault();
  const origin=document.getElementById('origin').value.trim(),destination=document.getElementById('destination').value.trim();
  const notice=document.getElementById('notice'),lang=language.value,copy=requestText[lang]||requestText.fa;
  const showMessage=message=>{notice.replaceChildren(document.createTextNode(message));notice.classList.add('show')};
  if(origin.localeCompare(destination,undefined,{sensitivity:'base'})===0){showMessage(copy.same);return}
  const trip=document.querySelector('input[name="trip"]:checked').value,departDate=depart.value,returnDate=returnInput.value;
- if(trip==='round'&&(!returnDate||returnDate<departDate)){showMessage(copy.return);return}
+ if(trip==='round'&&(!returnDate||returnDate<=departDate)){showMessage(copy.return);return}
+ const labels=searchLabels[lang]||searchLabels.fa;
+ const submit=document.querySelector('#flightForm button[type="submit"]');
+ let fallbackMessage=labels.unavailable;
+ const controller=new AbortController();
+ const timeout=window.setTimeout(()=>controller.abort(),10000);
+ submit.disabled=true;showMessage(labels.loading);
+ try {
+   const response=await fetch('/api/flights/search',{
+     method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},
+     body:JSON.stringify({origin:searchLocation(origin),destination:searchLocation(destination),
+       departureDate:departDate,returnDate:trip==='round'?returnDate:null,tripType:trip,
+       passengers:Number(document.getElementById('passengers').value)}),signal:controller.signal
+   });
+   const data=await response.json().catch(()=>({}));
+   if (response.ok && showFlightResults(notice,data,lang,labels)) return;
+   fallbackMessage=response.status===422?labels.unsupported:response.ok?labels.empty:labels.unavailable;
+ } catch { fallbackMessage=labels.network; }
+ finally { window.clearTimeout(timeout);submit.disabled=false; }
  const lines=[
   lang==='en'?'Flight quote request':lang==='ar'?'طلب استعلام عن رحلة':'درخواست استعلام پرواز',
   (lang==='en'?'From: ':lang==='ar'?'من: ':'مبدأ: ')+origin,
@@ -93,6 +146,7 @@ document.getElementById('flightForm').addEventListener('submit',e=>{
   lang==='en'?'Please confirm current price and availability.':lang==='ar'?'يرجى تأكيد السعر والتوفر الحاليين.':'لطفاً قیمت و ظرفیت فعلی را تأیید کنید.'
  ];
  notice.replaceChildren();
+ const fallback=document.createElement('p');fallback.textContent=fallbackMessage;notice.appendChild(fallback);
  const summary=document.createElement('p');summary.textContent=copy.summary;notice.appendChild(summary);
  const details=document.createElement('textarea');details.readOnly=true;details.rows=Math.min(lines.length+1,8);details.value=lines.join('\\n');details.setAttribute('aria-label',lang==='en'?'Request details':lang==='ar'?'تفاصيل الطلب':'جزئیات درخواست');notice.appendChild(details);
  const button=document.createElement('button');button.type='button';button.textContent=copy.copy;
