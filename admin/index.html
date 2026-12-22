@@ -83,7 +83,7 @@
         </div>
         <section class="operator" id="operator-panel">
           <h2>اپراتور مرورگری تأمین‌کنندگان</h2>
-          <p class="muted">ورود و کنترل دستی مرورگر در محیط امن پنل. اطلاعات ورود پس از ارسال از فرم پاک می‌شود؛ کد امنیتی و رمز یک‌بارمصرف باید توسط اپراتور انسانی وارد شود.</p>
+          <p class="muted">ورود و کنترل دستی مرورگر در محیط امن پنل. ابتدا نشست را باز کنید، سپس فرم ورود را ارسال کنید. کد امنیتی و رمز یک‌بارمصرف را مدیر تکمیل می‌کند.</p>
           <div class="operator-grid">
             <label>تأمین‌کننده<select id="op-supplier"><option value="parto">پارتو CRS</option><option value="alibaba">علی‌بابا</option><option value="irantkt">ایران‌تیکت</option></select></label>
             <label>نام کاربری<input id="op-username" autocomplete="off"></label>
@@ -91,6 +91,7 @@
           </div>
           <button id="op-check" class="secondary" type="button">آزمایش ارتباط با سرور (بدون ورود به تأمین‌کننده)</button>
           <button id="op-start" type="button">شروع نشست مرورگر</button>
+          <button id="op-login" type="button" disabled>ارسال فرم ورود تأمین‌کننده</button>
           <button id="op-inspect" class="secondary" type="button" disabled>به‌روزرسانی تصویر و وضعیت</button>
           <button id="op-stop" class="danger" type="button" disabled>بستن نشست</button>
           <div id="op-message" class="msg" role="status">اپراتور هنوز فعال نشده یا نشست آغاز نشده است.</div>
@@ -207,6 +208,9 @@
 
     let operatorSessionId = null;
     let operatorStartPending = false;
+    let operatorState = null;
+    let operatorLoginPending = false;
+    const operatorLoginButton = document.getElementById('op-login');
     const opMessage = document.getElementById('op-message');
     const operatorStartButton = document.getElementById('op-start');
     const operatorInspectButton = document.getElementById('op-inspect');
@@ -241,6 +245,7 @@
     function updateOperatorControls() {
       const active = Boolean(operatorSessionId);
       operatorStartButton.disabled = operatorStartPending || active;
+      operatorLoginButton.disabled = !active || operatorState !== 'awaiting_login' || operatorLoginPending;
       operatorInspectButton.disabled = !active;
       operatorStopButton.disabled = !active;
       operatorActionButton.disabled = !active;
@@ -248,6 +253,7 @@
 
     function resetOperatorUi(message) {
       operatorSessionId = null;
+      operatorState = null;
       updateOperatorControls();
       const shot = document.getElementById('op-shot');
       shot.removeAttribute('src');
@@ -262,6 +268,7 @@
         return;
       }
       operatorSessionId = data.id;
+      operatorState = data.state;
       updateOperatorControls();
       opMessage.textContent = data.message || ('وضعیت: ' + (data.state || 'فعال'));
       const shot = document.getElementById('op-shot');
@@ -305,22 +312,15 @@
     });
 
     operatorStartButton.addEventListener('click', async () => {
-      const username = document.getElementById('op-username').value.trim();
-      const passwordField = document.getElementById('op-password');
-      const password = passwordField.value;
       const supplier = document.getElementById('op-supplier').value;
-      if (!username || !password) {
-        opMessage.textContent = 'نام کاربری و رمز عبور را وارد کنید.';
-        return;
-      }
       if (operatorSessionId) {
         opMessage.textContent = 'یک نشست مرورگر فعال است؛ ابتدا آن را ببندید.';
         return;
       }
+      document.getElementById('op-password').value = '';
       operatorStartPending = true;
       updateOperatorControls();
       opMessage.textContent = 'درخواست به سرور ارسال شد؛ در حال باز کردن مرورگر تأمین‌کننده… لطفاً تا یک دقیقه صبر کنید.';
-      passwordField.value = '';
       const requestId = window.crypto && typeof window.crypto.randomUUID === 'function'
         ? window.crypto.randomUUID()
         : 'operator-' + Date.now().toString(36);
@@ -332,7 +332,7 @@
           data = await operatorRequest('/api/admin/operator/start', {
             method: 'POST',
             headers: {'content-type':'application/json','x-kp-operator-request-id':requestId},
-            body: JSON.stringify({supplier, username, password}),
+            body: JSON.stringify({supplier}),
             signal: controller.signal
           });
         } finally {
@@ -350,8 +350,40 @@
           ? message + ' وضعیت سرور بازیابی شد: ' + (status.message || status.state || 'نشست فعال است.')
           : message + ' وضعیت نشست فعالی در سرور پیدا نشد.';
       } finally {
-        passwordField.value = '';
         operatorStartPending = false;
+        updateOperatorControls();
+      }
+    });
+
+    operatorLoginButton.addEventListener('click', async () => {
+      if (!operatorSessionId || operatorState !== 'awaiting_login' || operatorLoginPending) return;
+      const usernameField = document.getElementById('op-username');
+      const passwordField = document.getElementById('op-password');
+      const username = usernameField.value.trim();
+      const password = passwordField.value;
+      if (!username || !password) {
+        opMessage.textContent = 'نام کاربری و رمز عبور را وارد کنید.';
+        return;
+      }
+      operatorLoginPending = true;
+      updateOperatorControls();
+      usernameField.value = '';
+      passwordField.value = '';
+      opMessage.textContent = 'در حال ارسال فرم ورود تأمین‌کننده…';
+      try {
+        const controller = new AbortController();
+        const timeout = window.setTimeout(() => controller.abort(), 35000);
+        try {
+          renderOperator(await operatorRequest('/api/admin/operator/' + operatorSessionId + '/login', {
+            method: 'POST', headers: {'content-type':'application/json'},
+            body: JSON.stringify({username, password}), signal: controller.signal
+          }));
+        } finally { window.clearTimeout(timeout); }
+      } catch (error) {
+        await refreshOperatorStatus({silent:true});
+        opMessage.textContent = 'ارسال فرم ورود ناموفق بود؛ تصویر صفحه را بررسی کنید. ' + operatorErrorText(error, '');
+      } finally {
+        operatorLoginPending = false;
         updateOperatorControls();
       }
     });

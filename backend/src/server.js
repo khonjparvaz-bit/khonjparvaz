@@ -7,7 +7,7 @@ const crypto = require('node:crypto');
 const { demoAdapter } = require('./adapters/demo');
 const { searchAcrossSuppliers } = require('./search');
 const { verifyPassword, rateLimitKey, createSession, getSession, destroySession, parseCookies } = require('./admin-auth');
-const { startSupplierSession, getOperatorSession, getActiveOperatorSession, inspectOperatorSession, inspectActiveOperatorSession, performOperatorAction, stopOperatorSession, stopActiveOperatorSession } = require('./operator-agent');
+const { startSupplierSession, submitSupplierLogin, getOperatorSession, getActiveOperatorSession, inspectOperatorSession, inspectActiveOperatorSession, performOperatorAction, stopOperatorSession, stopActiveOperatorSession } = require('./operator-agent');
 
 const PORT = Number(process.env.PORT || 8787);
 const MAX_BODY_BYTES = 16 * 1024;
@@ -166,12 +166,7 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readJson(req);
       supplier = ['alibaba', 'parto', 'irantkt'].includes(body.supplier) ? body.supplier : 'unknown';
-      const credentials = { supplier: body.supplier, username: body.username, password: body.password };
-      body.username = '';
-      body.password = '';
-      let result;
-      try { result = await startSupplierSession(credentials); }
-      finally { credentials.username = ''; credentials.password = ''; }
+      const result = await startSupplierSession({ supplier: body.supplier });
       writeOperatorStartLog({ requestId: operatorRequestId, phase: 'completed', status: 200,
         startedAt: operatorStartedAt, supplier });
       return send(res, 200, result);
@@ -229,6 +224,19 @@ const server = http.createServer(async (req, res) => {
       const result = await inspectOperatorSession(operatorInspect[1]);
       return result ? send(res, 200, result) : send(res, 404, { error: 'نشست اپراتور پیدا نشد.' });
     } catch (error) { return send(res, 400, { error: error.message || 'بررسی صفحه انجام نشد.' }); }
+  }
+  const operatorLogin = pathName.match(/^\/api\/admin\/operator\/([a-f0-9-]+)\/login$/i);
+  if (req.method === 'POST' && operatorLogin) {
+    let body;
+    try {
+      body = await readJson(req);
+      const result = await submitSupplierLogin(operatorLogin[1], body);
+      return send(res, 200, result);
+    } catch {
+      return send(res, 400, { error: 'ارسال فرم ورود کامل نشد؛ وضعیت نشست و صفحه تأمین‌کننده را بررسی کنید.' });
+    } finally {
+      if (body && typeof body === 'object') { body.username = ''; body.password = ''; }
+    }
   }
   const operatorAction = pathName.match(/^\/api\/admin\/operator\/([a-f0-9-]+)\/action$/i);
   if (req.method === 'POST' && operatorAction) {

@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   SUPPLIERS, hasHumanVerificationText, isTransactionAction, isSafeClickLabel,
-  startSupplierSession, getActiveOperatorSession, inspectActiveOperatorSession,
+  startSupplierSession, submitSupplierLogin, getActiveOperatorSession, inspectActiveOperatorSession,
   stopActiveOperatorSession
 } = require('../src/operator-agent');
 
@@ -22,17 +22,21 @@ function makeFakeChromium(options = {}) {
     title: async () => 'Fake supplier test page',
     isClosed: () => false,
     async screenshot() { return Buffer.from('fake-screenshot'); },
-    async evaluate() { return { title: 'Fake supplier test page', text: '', frames: '', fields: '', inputs: [] }; },
-    locator() {
+    async evaluate() { return { title: 'Fake supplier test page', text: options.human ? 'CAPTCHA' : '', frames: '', fields: '', inputs: [] }; },
+    locator(selector) {
       const locator = {
         first() { return this; },
         filter() { return this; },
         async waitFor() {},
-        async fill() {},
-        async count() { return 0; }
+        async fill(value) { if (value) state.fills = (state.fills || 0) + 1; },
+        async count() { return 1; },
+        async evaluate() { return 'Login'; },
+        async click() { state.clicks = (state.clicks || 0) + 1; },
+        async isVisible() { return Boolean(options.invalidLogin); }
       };
       return locator;
-    }
+    },
+    async waitForTimeout() {}
   };
   const context = {
     async newPage() { return page; },
@@ -115,7 +119,7 @@ test('active session is recovered after refresh, closed without its id, and can 
 
   const started = await startSupplierSession(credentials(), { chromium: first.chromium });
   assert.equal(started.active, true);
-  assert.equal(started.state, 'running');
+  assert.equal(started.state, 'awaiting_login');
 
   // A refreshed panel has no id in its JavaScript memory; the server resolves it.
   const recovered = await getActiveOperatorSession();
@@ -194,4 +198,58 @@ test('concurrent starts are rejected and a disconnected session is cleaned safel
   const restarted = await startSupplierSession(credentials('alibaba'), { chromium: recovered.chromium });
   assert.equal(restarted.active, true);
   await stopActiveOperatorSession();
+});
+
+test('opening a session does not submit credentials; explicit login is required', async t => {
+  const previous = process.env.OPERATOR_BROWSER_ENABLED;
+  process.env.OPERATOR_BROWSER_ENABLED = 'true';
+  const fake = makeFakeChromium();
+  t.after(async () => {
+    await stopActiveOperatorSession();
+    if (previous === undefined) delete process.env.OPERATOR_BROWSER_ENABLED;
+    else process.env.OPERATOR_BROWSER_ENABLED = previous;
+  });
+  const session = await startSupplierSession({ supplier: 'alibaba' }, { chromium: fake.chromium });
+  assert.equal(session.state, 'awaiting_login');
+  assert.equal(fake.state.clicks || 0, 0);
+  assert.equal(fake.state.fills || 0, 0);
+  await assert.rejects(submitSupplierLogin(session.id, { username: '', password: '' }), /معتبر نیست/);
+  const input = { username: 'fake-user', password: 'fake-password' };
+  const result = await submitSupplierLogin(session.id, input);
+  assert.equal(result.state, 'running');
+  assert.equal(fake.state.clicks, 1);
+  assert.equal(input.password, '');
+  assert.equal(JSON.stringify(result).includes('fake-password'), false);
+  await assert.rejects(submitSupplierLogin(session.id, { username: 'fake-user', password: 'fake-password' }), /آماده نیست/);
+});
+
+test('a rejected supplier login remains actionable and can be retried', async t => {
+  const previous = process.env.OPERATOR_BROWSER_ENABLED;
+  process.env.OPERATOR_BROWSER_ENABLED = 'true';
+  const fake = makeFakeChromium({ invalidLogin: true });
+  t.after(async () => {
+    await stopActiveOperatorSession();
+    if (previous === undefined) delete process.env.OPERATOR_BROWSER_ENABLED;
+    else process.env.OPERATOR_BROWSER_ENABLED = previous;
+  });
+  const session = await startSupplierSession({ supplier: 'parto' }, { chromium: fake.chromium });
+  const result = await submitSupplierLogin(session.id, { username: 'fake-user', password: 'fake-password' });
+  assert.equal(result.state, 'awaiting_login');
+  assert.match(result.message, /همچنان نمایش/);
+});
+
+test('human verification pauses login without filling or clicking', async t => {
+  const previous = process.env.OPERATOR_BROWSER_ENABLED;
+  process.env.OPERATOR_BROWSER_ENABLED = 'true';
+  const fake = makeFakeChromium({ human: true });
+  t.after(async () => {
+    await stopActiveOperatorSession();
+    if (previous === undefined) delete process.env.OPERATOR_BROWSER_ENABLED;
+    else process.env.OPERATOR_BROWSER_ENABLED = previous;
+  });
+  const session = await startSupplierSession({ supplier: 'alibaba' }, { chromium: fake.chromium });
+  assert.equal(session.state, 'needs_human');
+  await assert.rejects(submitSupplierLogin(session.id, { username: 'fake-user', password: 'fake-password' }), /آماده نیست/);
+  assert.equal(fake.state.fills || 0, 0);
+  assert.equal(fake.state.clicks || 0, 0);
 });
