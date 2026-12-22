@@ -546,9 +546,9 @@ async function searchAlibabaFlights(query) {
     pageText.includes(normalizeRouteText(city)));
   const pricedFlightBlocks = visible.blocks.filter(block => {
     const value = normalizeRouteText(block);
-    const hasTime = /(?:^|\\s)\\d{1,2}:\\d{2}(?:\\s|$)/.test(value);
-    const hasPrice = /[\\d,٬]{5,}\\s*(?:تومان|ریال)|(?:تومان|ریال)\\s*[\\d,٬]{5,}/.test(value);
-    const hasFlightClue = /پرواز|هواپیم|\\b(?:\u200e?\d{1,2})\\b/.test(value);
+    const hasTime = /(?:^|\s)[0-9۰-۹٠-٩]{1,2}:[0-9۰-۹٠-٩]{2}(?:\s|$)/.test(value);
+    const hasPrice = /[0-9۰-۹٠-٩,٬،]{5,}\s*(?:تومان|ریال)|(?:تومان|ریال)\s*[0-9۰-۹٠-٩,٬،]{5,}/.test(value);
+    const hasFlightClue = /پرواز|هواپیم|[0-9۰-۹٠-٩]{2,}/.test(value);
     return hasTime && hasPrice && hasFlightClue;
   });
   if (!routeVisible || pricedFlightBlocks.length === 0) {
