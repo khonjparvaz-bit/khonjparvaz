@@ -5,7 +5,11 @@ The operator opens the three approved agency supplier portals in Chromium:
 Alibaba Seller, Parto CRS, and IranTicket. It is a browser workflow, not a supplier
 API integration. The authenticated admin panel can start and stop sessions,
 inspect a screenshot and visible page text, list visible form fields, and perform
-limited manual fill/click/key actions using CSS selectors.
+limited manual fill/click/key actions. The admin can explicitly enable direct clicks
+on the displayed screenshot; the server maps the image coordinates to the browser
+viewport and permits the click only when the target is a visible, allowlisted
+login/search/human-verification control. Transaction actions and external navigation
+remain blocked.
 
 ## Human verification and booking safety
 - CAPTCHA, OTP, and other human verification are never bypassed. The operator
