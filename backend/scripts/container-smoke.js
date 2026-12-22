@@ -144,6 +144,38 @@ async function main() {
     assert.equal(await page.locator('#op-password').inputValue(), '', 'password field clears after network failure');
     assert.equal(await page.locator('#op-start').isEnabled(), true, 'start button is re-enabled after network failure');
 
+    // Customer search uses only mocked inventory in this browser test.
+    let customerSearchCount = 0;
+    let customerSearchBody;
+    await page.route('**/api/flights/search', async route => {
+      customerSearchCount++;
+      customerSearchBody = route.request().postDataJSON();
+      if (customerSearchCount > 1) return route.fulfill({
+        status: 503, contentType: 'application/json',
+        body: JSON.stringify({ dataMode: 'unavailable' })
+      });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        dataMode: 'demo', results: [{ isDemo: true, airline: 'Test airline', origin: 'THR',
+          destination: 'SYZ', departureAt: '2027-01-15T08:00:00+03:30',
+          customerPriceToman: 12000000, gatewayFeeToman: 0, amountDueToman: 12000000 }]
+      }) });
+    });
+    await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
+    await page.locator('input[name="trip"][value="one"]').check();
+    await page.locator('#origin').fill('تهران');
+    await page.locator('#destination').fill('شیراز');
+    await page.locator('#depart').fill(new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10));
+    await page.locator('#flightForm button[type="submit"]').click();
+    await page.waitForFunction(() => document.querySelector('#notice').textContent.includes('داده آزمایشی'));
+    assert.equal(customerSearchBody.origin, 'THR');
+    assert.equal(customerSearchBody.destination, 'SYZ');
+    assert.equal(customerSearchBody.tripType, 'one');
+    assert.match(await page.locator('#notice').innerText(), /Test airline/);
+    await page.locator('#flightForm button[type="submit"]').click();
+    await page.waitForFunction(() => document.querySelector('#notice').textContent.includes('جست‌وجوی زنده هنوز فعال نیست'));
+    assert.equal(customerSearchCount, 2);
+    assert.equal(await page.locator('#notice .request-whatsapp').isVisible(), true);
+
     process.stdout.write('container smoke passed: local auth, active status restore, inspect, id-less stop, restart and network error' + String.fromCharCode(10));
   } finally {
     if (browser) await browser.close().catch(() => {});

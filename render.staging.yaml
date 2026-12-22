@@ -12,6 +12,10 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: APP_ENV
+        value: staging
+      - key: SEARCH_DEMO_ENABLED
+        value: "true"
       - key: ADMIN_USERNAME
         value: khonjparvaz
       - key: ADMIN_PASSWORD_HASH
