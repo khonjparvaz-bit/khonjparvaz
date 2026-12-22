@@ -311,7 +311,7 @@ async function inspectOperatorSession(id) {
     }))
   })).catch(() => ({ title: '', text: '', inputs: [] }));
   const screenshot = await session.page.screenshot({ type: 'jpeg', quality: 55, fullPage: false, mask: [session.page.locator('input,textarea')] }).catch(() => null);
-  return { ...safeStatus(session), ...details, screenshot: screenshot ? screenshot.toString('base64') : null };
+  return { ...safeStatus(session), ...details, viewport: session.page.viewportSize(), screenshot: screenshot ? screenshot.toString('base64') : null };
 }
 
 async function performOperatorAction(id, action) {
