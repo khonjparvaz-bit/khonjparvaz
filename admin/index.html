@@ -595,12 +595,12 @@
       const render=()=>{
         const min=minFn();pop.replaceChildren();
         const modes=document.createElement('div');modes.className='calendar-modes';
-        [['jalali','شمسی'],['gregorian','میلادی']].forEach(([value,label])=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.className=mode===value?'active':'';b.onclick=()=>{mode=value;if(hidden.value)view=mode==='jalali'?jParts(dateOf(hidden.value)):gParts(dateOf(hidden.value));render()};modes.append(b)});pop.append(modes);
+        [['jalali','شمسی'],['gregorian','میلادی']].forEach(([value,label])=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.className=mode===value?'active':'';b.onclick=event=>{event.stopPropagation();mode=value;if(hidden.value)view=mode==='jalali'?jParts(dateOf(hidden.value)):gParts(dateOf(hidden.value));render()};modes.append(b)});pop.append(modes);
         const head=document.createElement('div');head.className='jalali-head';
         const prev=document.createElement('button');prev.type='button';prev.textContent='ماه قبل';
         const title=document.createElement('b');title.textContent=mode==='jalali'?jalaliMonths[view.m-1]+' '+faDigits(view.y):new Intl.DateTimeFormat('fa-IR',{month:'long',year:'numeric',calendar:'gregory'}).format(new Date(Date.UTC(view.y,view.m-1,15,12)));
         const next=document.createElement('button');next.type='button';next.textContent='ماه بعد';
-        prev.onclick=()=>{view=mode==='jalali'?jShift(view.y,view.m,-1):gShift(view.y,view.m,-1);render()};next.onclick=()=>{view=mode==='jalali'?jShift(view.y,view.m,1):gShift(view.y,view.m,1);render()};
+        prev.onclick=event=>{event.stopPropagation();view=mode==='jalali'?jShift(view.y,view.m,-1):gShift(view.y,view.m,-1);render()};next.onclick=event=>{event.stopPropagation();view=mode==='jalali'?jShift(view.y,view.m,1):gShift(view.y,view.m,1);render()};
         head.append(prev,title,next);pop.append(head);
         const week=document.createElement('div');week.className='jalali-week';
         (mode==='jalali'?['ش','ی','د','س','چ','پ','ج']:['ی','د','س','چ','پ','ج','ش']).forEach(v=>{const e=document.createElement('span');e.textContent=v;week.append(e)});pop.append(week);
