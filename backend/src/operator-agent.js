@@ -447,16 +447,26 @@ async function setSupplierDate(page, field, dateValue, readFields, locatorFor) {
     .replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
   const currentValue = normalizeDateDigits(await input.inputValue().catch(() => ''));
   const [requestedYear, requestedMonth, requestedDay] = dateValue.split('-');
+  const requestedDate = new Date(Date.UTC(Number(requestedYear), Number(requestedMonth) - 1, Number(requestedDay), 12));
+  const jalaliParts = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
+    year: 'numeric', month: '2-digit', day: '2-digit', numberingSystem: 'latn'
+  }).formatToParts(requestedDate);
+  const jalaliPart = type => jalaliParts.find(p => p.type === type)?.value || '';
+  const jalaliYear = normalizeDateDigits(jalaliPart('year'));
+  const jalaliMonth = normalizeDateDigits(jalaliPart('month'));
+  const jalaliDay = normalizeDateDigits(jalaliPart('day'));
   const dateForms = [
     dateValue,
     requestedYear + '/' + requestedMonth + '/' + requestedDay,
-    requestedDay + '/' + requestedMonth + '/' + requestedYear
+    requestedDay + '/' + requestedMonth + '/' + requestedYear,
+    jalaliYear + '/' + jalaliMonth + '/' + jalaliDay,
+    jalaliDay + '/' + jalaliMonth + '/' + jalaliYear
   ];
   if (dateForms.some(form => currentValue.includes(form))) return;
 
   await input.click({ timeout: 5000 });
   await page.waitForTimeout(350);
-  const selected = await page.evaluate(({ dateValue }) => {
+  const selected = await page.evaluate(({ dateValue, currentValue }) => {
     const visible = el => {
       const r = el.getBoundingClientRect(), s = getComputedStyle(el);
       return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden';
@@ -497,12 +507,19 @@ async function setSupplierDate(page, field, dateValue, readFields, locatorFor) {
     // keeping day-cell selection scoped to the actual calendar grid.
     const popupText = popupRoots.map(el => normalize(el.innerText || el.textContent)).join(' ');
     const pageCalendarText = normalize(document.body?.innerText || '');
+    const jalaliCalendar = allVisible.find(el => /calendar\\s+is-jalali/i.test(String(el.className || '')));
+    const jalaliCalendarText = normalize(jalaliCalendar?.innerText || '');
+    const gregorianYear = dateValue.slice(0, 4);
+    const inputConfirmsYear = normalize(currentValue).includes(pYear) ||
+      normalize(currentValue).includes(gregorianYear);
     const monthVisible = (rootText.includes(pMonth) && rootText.includes(pYear)) ||
       (popupText.includes(pMonth) && popupText.includes(pYear)) ||
-      (pageCalendarText.includes(pMonth) && pageCalendarText.includes(pYear));
+      (pageCalendarText.includes(pMonth) && pageCalendarText.includes(pYear)) ||
+      (jalaliCalendarText.includes(pMonth) && inputConfirmsYear);
 
     const digitForms = new Set([pDay, String(Number(pDay)), String(Number(pDay)).padStart(2,'0')]);
-    const cells = Array.from(root.querySelectorAll('button,[role="gridcell"],[role="button"],td,[class*="day"],[class*="Day"],[class*="date"],[class*="Date"]'))
+    const cellRoot = jalaliCalendar?.querySelector('.calendar-grid') || root;
+    const cells = Array.from(cellRoot.querySelectorAll('button,[role="gridcell"],[role="button"],td,[class*="day"],[class*="Day"],[class*="date"],[class*="Date"]'))
       .filter(visible)
       .filter(el => digitForms.has(normalize(el.innerText || el.textContent)))
       .filter(el => {
@@ -551,7 +568,7 @@ async function setSupplierDate(page, field, dateValue, readFields, locatorFor) {
     }
     return { clicked: false, monthVisible, expected: { day:pDay, month:pMonth, year:pYear, monthNum },
       calendarText: sample, candidates: candidates.length, visibleHints, rootAncestors };
-  }, { dateValue }).catch(error => ({ clicked: false, error: String(error) }));
+  }, { dateValue, currentValue }).catch(error => ({ clicked: false, error: String(error) }));
 
   if (!selected.clicked) {
     throw new Error('تقویم علی‌بابا باز شد، اما روز موردنظر در ماه صحیح پیدا نشد؛ ' +
