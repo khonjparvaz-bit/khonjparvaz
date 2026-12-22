@@ -14,11 +14,12 @@ test('scrypt password hash verifies without storing plaintext', () => {
   assert.equal(verifyPassword('correct horse battery staple', 'bad-format'), false);
 });
 
-test('session can be read and revoked', () => {
-  const token = createSession('khonjparvaz');
-  assert.deepEqual(getSession(token), { username: 'khonjparvaz' });
-  destroySession(token);
-  assert.equal(getSession(token), null);
+test('signed session survives process-memory loss and rejects tampering', () => {
+  const secret = 'a'.repeat(64);
+  const token = createSession('khonjparvaz', secret, 1_000);
+  assert.deepEqual(getSession(token, secret, 1_001), { username: 'khonjparvaz' });
+  assert.equal(getSession(token, 'b'.repeat(64), 1_001), null);
+  assert.equal(getSession(token + 'x', secret, 1_001), null);
 });
 
 test('cookie parser reads session token', () => {
@@ -30,11 +31,12 @@ test('malformed cookie encoding is ignored safely', () => {
   assert.equal(parseCookies('kp_admin_session=%').kp_admin_session, '');
 });
 
-test('session expires exactly after eight hours', () => {
+test('session expires exactly after thirty days', () => {
+  const secret = 'a'.repeat(64);
   const startedAt = 1_000;
-  const token = createSession('khonjparvaz', startedAt);
-  assert.deepEqual(getSession(token, startedAt + 8 * 60 * 60 * 1000 - 1), { username: 'khonjparvaz' });
-  assert.equal(getSession(token, startedAt + 8 * 60 * 60 * 1000), null);
+  const token = createSession('khonjparvaz', secret, startedAt);
+  assert.deepEqual(getSession(token, secret, startedAt + 30 * 24 * 60 * 60 * 1000 - 1), { username: 'khonjparvaz' });
+  assert.equal(getSession(token, secret, startedAt + 30 * 24 * 60 * 60 * 1000), null);
 });
 
 test('login rate limiter allows eight attempts then blocks', () => {
