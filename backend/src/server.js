@@ -50,13 +50,13 @@ function readJson(req) {
 function cookieHeader(token, clear = false) {
   const parts = [`${COOKIE_NAME}=${clear ? '' : encodeURIComponent(token)}`, 'Path=/', 'HttpOnly', 'SameSite=Strict'];
   if (SECURE_COOKIE) parts.push('Secure');
-  parts.push(clear ? 'Max-Age=0' : 'Max-Age=28800');
+  parts.push(clear ? 'Max-Age=0' : 'Max-Age=2592000');
   return parts.join('; ');
 }
 
 function currentAdmin(req) {
   const token = parseCookies(req.headers.cookie)[COOKIE_NAME];
-  return { token, user: getSession(token) };
+  return { token, user: getSession(token, ADMIN_PASSWORD_HASH) };
 }
 
 async function serveStatic(req, res, pathname) {
@@ -146,7 +146,7 @@ const server = http.createServer(async (req, res) => {
       const usernameOk = typeof body.username === 'string' && body.username === ADMIN_USERNAME;
       const passwordOk = verifyPassword(body.password, ADMIN_PASSWORD_HASH);
       if (!usernameOk || !passwordOk) return send(res, 401, { error: 'نام کاربری یا رمز عبور صحیح نیست.' });
-      const token = createSession(ADMIN_USERNAME);
+      const token = createSession(ADMIN_USERNAME, ADMIN_PASSWORD_HASH);
       return send(res, 200, { ok: true, username: ADMIN_USERNAME }, { 'set-cookie': cookieHeader(token) });
     } catch (error) { return send(res, 400, { error: error.message || 'Invalid request' }); }
   }
