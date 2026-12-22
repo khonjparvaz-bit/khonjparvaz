@@ -439,6 +439,21 @@ async function setSupplierDate(page, field, dateValue, readFields, locatorFor) {
     return;
   }
 
+  // Alibaba displays the selected date in both Gregorian and Jalali forms.
+  // If the readonly field already represents the exact requested Gregorian
+  // date, do not reopen the calendar or risk selecting a duplicate day cell.
+  const normalizeDateDigits = value => String(value || '')
+    .replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+    .replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+  const currentValue = normalizeDateDigits(await input.inputValue().catch(() => ''));
+  const [requestedYear, requestedMonth, requestedDay] = dateValue.split('-');
+  const dateForms = [
+    dateValue,
+    requestedYear + '/' + requestedMonth + '/' + requestedDay,
+    requestedDay + '/' + requestedMonth + '/' + requestedYear
+  ];
+  if (dateForms.some(form => currentValue.includes(form))) return;
+
   await input.click({ timeout: 5000 });
   await page.waitForTimeout(350);
   const selected = await page.evaluate(({ dateValue }) => {
@@ -547,8 +562,8 @@ async function setSupplierDate(page, field, dateValue, readFields, locatorFor) {
         error: selected.error }).slice(0, 6500));
   }
   await page.waitForTimeout(300);
-  const actual = await input.inputValue().catch(() => '');
-  if (actual && !actual.includes(dateValue) && !actual.includes(dateValue.split('-').reverse().join('/'))) {
+  const actual = normalizeDateDigits(await input.inputValue().catch(() => ''));
+  if (actual && !dateForms.some(form => actual.includes(form))) {
     throw new Error('تاریخ انتخاب‌شده با تاریخ درخواستی مطابقت ندارد؛ مقدار نمایش‌داده‌شده: ' + actual);
   }
 }
