@@ -439,9 +439,6 @@ async function setSupplierDate(page, field, dateValue, readFields, locatorFor) {
     return;
   }
 
-  // Alibaba renders its date controls as readonly inputs backed by a popup.
-  // Open the real picker and select a cell by its machine-readable/accessibility
-  // date rather than trying to fill a readonly input.
   await input.click({ timeout: 5000 });
   await page.waitForTimeout(350);
   const selected = await page.evaluate(({ dateValue }) => {
@@ -449,42 +446,82 @@ async function setSupplierDate(page, field, dateValue, readFields, locatorFor) {
       const r = el.getBoundingClientRect(), s = getComputedStyle(el);
       return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden';
     };
-    const candidates = Array.from(document.querySelectorAll(
-      '[data-date],[data-value],[datetime],[aria-label],[title],[role="gridcell"],button'
-    )).filter(visible);
-    const compact = value => String(value || '').replace(/\\s+/g, ' ').trim().toLowerCase();
-    const target = dateValue;
-    const [year, month, day] = target.split('-');
-    const variants = [
-      target, year + '/' + month + '/' + day, day + '/' + month + '/' + year,
-      month + '/' + day + '/' + year, year + '.' + month + '.' + day
-    ].map(compact);
-    const match = candidates.find(el => {
-      const attrs = ['data-date','data-value','datetime','aria-label','title']
-        .map(name => el.getAttribute(name) || '').join(' ');
-      const value = compact(attrs);
-      return variants.some(v => value.includes(v));
+    const normalize = value => String(value || '').normalize('NFKC')
+      .replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+      .replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+      .replace(/\\s+/g, ' ').trim().toLowerCase();
+    const [gy, gm, gd] = dateValue.split('-').map(Number);
+    const target = new Date(Date.UTC(gy, gm - 1, gd, 12));
+    const persian = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
+      year: 'numeric', month: 'long', day: 'numeric', numberingSystem: 'latn'
+    }).formatToParts(target);
+    const part = type => persian.find(p => p.type === type)?.value || '';
+    const pYear = normalize(part('year'));
+    const pMonth = normalize(part('month'));
+    const pDay = normalize(part('day'));
+    const monthAliases = {
+      'فروردین':1,'اردیبهشت':2,'خرداد':3,'تیر':4,'مرداد':5,'شهریور':6,
+      'مهر':7,'آبان':8,'آذر':9,'دی':10,'بهمن':11,'اسفند':12
+    };
+    const monthNum = monthAliases[part('month').replace(/\\s+/g,'')] || 0;
+
+    const allVisible = Array.from(document.querySelectorAll('body *')).filter(visible);
+    const popupRoots = allVisible.filter(el => {
+      const c = String(el.className || '');
+      const role = el.getAttribute('role') || '';
+      return /calendar|datepicker|date-picker|datepick|picker|popover|dropdown/i.test(c) ||
+        ['dialog','grid','application'].includes(role);
+    }).sort((a,b) => (a.innerText || '').length - (b.innerText || '').length);
+    const root = popupRoots.find(el => {
+      const text = normalize(el.innerText || el.textContent);
+      return text.length > 10 && /[۰-۹0-9]/.test(text);
+    }) || popupRoots.find(el => (el.innerText || '').length > 0) || document.body;
+    const rootText = normalize(root.innerText || root.textContent);
+    const monthVisible = rootText.includes(pMonth) && rootText.includes(pYear);
+
+    const digitForms = new Set([pDay, String(Number(pDay)), String(Number(pDay)).padStart(2,'0')]);
+    const cells = Array.from(root.querySelectorAll('button,[role="gridcell"],[role="button"],td,[class*="day"],[class*="Day"],[class*="date"],[class*="Date"]'))
+      .filter(visible)
+      .filter(el => digitForms.has(normalize(el.innerText || el.textContent)))
+      .filter(el => {
+        const c = String(el.className || '');
+        return !/disabled|outside|other|prev|next|adjacent|muted|unavailable/i.test(c) &&
+          el.getAttribute('aria-disabled') !== 'true' && !el.disabled;
+      });
+    const exact = cells.filter(el => {
+      const c = String(el.className || '');
+      return /day|date|cell|grid/i.test(c) || ['BUTTON','TD'].includes(el.tagName) ||
+        ['gridcell','button'].includes(el.getAttribute('role'));
     });
-    if (!match) {
-      const popup = Array.from(document.querySelectorAll('[id],[role="dialog"],[role="grid"],[class*="calendar"],[class*="Calendar"],[class*="date"],[class*="Date"]'))
-        .filter(visible).map(el => compact(el.innerText || el.textContent)).filter(Boolean)
-        .sort((a,b) => a.length - b.length).slice(0, 5);
-      return { clicked: false, popup };
+    const candidates = exact.length ? exact : cells;
+    if (candidates.length && monthVisible) {
+      const cell = candidates[0];
+      const clickable = cell.closest('button,[role="gridcell"],[role="button"],td') || cell;
+      clickable.click();
+      return { clicked: true, method: 'persian-day-cell', day: pDay, month: pMonth, year: pYear };
     }
-    const clickable = match.closest('button,[role="gridcell"],[role="button"],td') || match;
-    clickable.click();
-    return { clicked: true, label: compact([
-      match.getAttribute('data-date'), match.getAttribute('data-value'),
-      match.getAttribute('aria-label'), match.getAttribute('title'), match.innerText
-    ].filter(Boolean).join(' ')) };
-  }, { dateValue }).catch(() => ({ clicked: false, popup: [] }));
+
+    // Some calendar widgets expose a Gregorian ISO date on a descendant even
+    // when the outer day cell has no accessibility metadata.
+    const iso = Array.from(root.querySelectorAll('[data-date],[data-value],[datetime],[aria-label],[title]'))
+      .filter(visible).find(el => [el.getAttribute('data-date'),el.getAttribute('data-value'),
+        el.getAttribute('datetime'),el.getAttribute('aria-label'),el.getAttribute('title')]
+        .some(v => normalize(v).includes(normalize(dateValue))));
+    if (iso) {
+      (iso.closest('button,[role="gridcell"],[role="button"],td') || iso).click();
+      return { clicked: true, method: 'iso-attribute' };
+    }
+    const sample = normalize(root.innerText || root.textContent).slice(0, 500);
+    return { clicked: false, monthVisible, expected: { day:pDay, month:pMonth, year:pYear, monthNum },
+      calendarText: sample, candidates: candidates.length };
+  }, { dateValue }).catch(error => ({ clicked: false, error: String(error) }));
 
   if (!selected.clicked) {
-    throw new Error('تقویم علی‌بابا باز شد، اما خانهٔ تاریخ ' + dateValue +
-      ' با شناسهٔ قابل‌اعتماد پیدا نشد؛ برای جلوگیری از انتخاب روز اشتباه متوقف شد. ' +
-      (selected.popup || []).join(' | ').slice(0, 300));
+    throw new Error('تقویم علی‌بابا باز شد، اما روز موردنظر در ماه صحیح پیدا نشد؛ ' +
+      'برای جلوگیری از انتخاب تاریخ اشتباه متوقف شد. ' +
+      (selected.calendarText || selected.error || '').slice(0, 350));
   }
-  await page.waitForTimeout(250);
+  await page.waitForTimeout(300);
   const actual = await input.inputValue().catch(() => '');
   if (actual && !actual.includes(dateValue) && !actual.includes(dateValue.split('-').reverse().join('/'))) {
     throw new Error('تاریخ انتخاب‌شده با تاریخ درخواستی مطابقت ندارد؛ مقدار نمایش‌داده‌شده: ' + actual);
