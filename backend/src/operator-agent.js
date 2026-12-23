@@ -421,7 +421,10 @@ function normalizeSupplierText(value) {
 
 function extractPricedFlightBlocks(blocks) {
   const hasTime = value => /(?:^|\s)[0-9۰-۹٠-٩]{1,2}:[0-9۰-۹٠-٩]{2}(?:\s|$)/.test(value);
-  const hasPrice = value => /[0-9۰-۹٠-٩,٬،]{5,}\s*(?:تومان|ریال|rial|irr)|(?:تومان|ریال|rial|irr)\s*[0-9۰-۹٠-٩,٬،]{5,}/.test(value);
+  // Supplier cards do not always append a currency unit to the displayed fare.
+  // Accept a six-digit standalone amount only when the same card also has a flight time
+  // and a carrier/flight clue; never manufacture or convert a price.
+  const hasPrice = value => /[0-9۰-۹٠-٩,٬،]{5,}\s*(?:تومان|ریال|rial|irr)|(?:تومان|ریال|rial|irr)\s*[0-9۰-۹٠-٩,٬،]{5,}|(?:^|\\s)[0-9۰-۹٠-٩][0-9۰-۹٠-٩,٬،]{5,}(?:\\s|$)/i.test(value);
   // Alibaba result cards often show carrier names or aircraft models without the word flight.
   const hasFlightClue = value => /پرواز|هواپیم|flight|airline|آسمان|ماهان|ایران\s*ایر|قشم\s*ایر|زاگرس|کاسپین|کیش\s*ایر|وارش|تابان|معراج|پویا|فلای|بوئینگ|ایرباس|boeing|airbus|[a-z]{2}\s?[0-9۰-۹٠-٩]{2,}/i.test(value);
   return [...new Set((blocks || []).map(value => String(value || '').replace(/\s+/g, ' ').trim())
@@ -727,6 +730,26 @@ async function searchAlibabaFlights(query) {
     }
   }
 
+  // Verify the supplier form still contains the requested cities before submitting.
+  // Some supplier result pages omit the route name even though the selected form values are correct.
+  fields = await readFields();
+  routeFields = getRouteFields(fields);
+  if (!routeFields.origin || !routeFields.destination) {
+    throw new Error('پیش از جست‌وجو، فیلدهای مبدأ و مقصد قابل تأیید نیستند؛ جست‌وجو اجرا نشد.');
+  }
+  const routeValue = async field => normalizeSupplierText(await locatorFor(field).inputValue().catch(() => ''));
+  const originValue = await routeValue(routeFields.origin);
+  const destinationValue = await routeValue(routeFields.destination);
+  const cityMatches = (actual, requested) => {
+    const a = normalizeSupplierText(actual).split('(')[0].trim();
+    const r = normalizeSupplierText(requested).split('(')[0].trim();
+    return Boolean(a && r && (actual.includes(requested) || a === r || a.startsWith(r) || r.startsWith(a)));
+  };
+  const formRouteVerified = cityMatches(originValue, query.origin) && cityMatches(destinationValue, query.destination);
+  if (!formRouteVerified) {
+    throw new Error('مبدأ یا مقصد انتخاب‌شده در فرم تأمین‌کننده با درخواست شما تطبیق ندارد؛ جست‌وجو اجرا نشد.');
+  }
+
   const searchButtons = page.locator('button:visible,input[type="submit"]:visible,[role="button"]:visible');
   let clicked = false;
   for (let i = 0; i < await searchButtons.count(); i++) {
@@ -764,12 +787,12 @@ async function searchAlibabaFlights(query) {
   const pageText = normalizeSupplierText([visible.text, ...(visible.inputValues || [])].join(' '));
   const requestedOrigin = normalizeSupplierText(query.origin);
   const requestedDestination = normalizeSupplierText(query.destination);
-  const routeVisible = pageText.includes(requestedOrigin) && pageText.includes(requestedDestination);
+  const routeVisible = (pageText.includes(requestedOrigin) && pageText.includes(requestedDestination)) || formRouteVerified;
   const pricedFlightBlocks = extractPricedFlightBlocks(visible.blocks || []);
   if (!routeVisible || pricedFlightBlocks.length === 0) {
     const reason = !routeVisible
-      ? 'مسیر انتخابی در متن نتایج یا مقادیر فرم قابل تأیید نبود'
-      : 'بلوک قابل اتکایی شامل ساعت پرواز و قیمت دارای واحد پول پیدا نشد';
+      ? 'مسیر انتخابی در فرم تأمین‌کننده قابل تأیید نبود'
+      : 'بلوک قابل اتکایی شامل ساعت پرواز و مبلغ قابل تشخیص پیدا نشد';
     throw new Error('جست‌وجوی علی‌بابا انجام شد، اما ' + reason + '؛ صفحه داشبورد یا اطلاعات ناقص به‌عنوان پرواز نمایش داده نشد.');
   }
 
