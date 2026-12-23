@@ -743,7 +743,7 @@ async function searchAlibabaFlights(query) {
         control.getAttribute('data-state') || control.getAttribute('aria-current') || '';
       const cls = String(control.className || '');
       const active = /active|selected|current|is-active/i.test(cls) ||
-        /^(true|active|page)$/i.test(state) || control.getAttribute('tabindex') === '0';
+        /^(true|active|page)$/i.test(state);
       const score = phraseIndex === 0 ? 100 : phraseIndex === 1 ? 80 : 60;
       return { control, label, active, score, length: text.length };
     }).filter(Boolean).sort((a,b) => b.score-a.score || a.length-b.length);
