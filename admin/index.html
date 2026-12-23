@@ -322,6 +322,23 @@
       try {
         const data = await operatorRequest('/api/admin/operator/active');
         renderOperator(data);
+        // A page reload clears the panel's in-memory screenshot and viewport,
+        // but the supplier browser itself is server-side. Re-inspect the active
+        // session once so the panel restores its screenshot and click controls.
+        const shot = document.getElementById('op-shot');
+        const needsRestore = data?.active && data.id &&
+          (operatorSessionId !== data.id || !operatorViewport || shot.hidden);
+        if (needsRestore) {
+          try {
+            const restored = await operatorRequest('/api/admin/operator/active/inspect');
+            renderOperator(restored);
+            return restored;
+          } catch (restoreError) {
+            if (!options.silent) opMessage.textContent =
+              'نشست روی سرور پیدا شد، اما تصویر صفحه بازیابی نشد: ' +
+              operatorErrorText(restoreError, 'خطای ارتباط با سرور');
+          }
+        }
         return data;
       } catch (error) {
         if (!options.silent) opMessage.textContent = 'دریافت وضعیت نشست ناموفق بود: ' + operatorErrorText(error, 'خطای ارتباط با سرور');
