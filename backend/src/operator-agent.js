@@ -720,8 +720,8 @@ async function searchAlibabaFlights(query) {
     const result = await frame.evaluate(({ routeType }) => {
       const wanted = routeType === 'international' ? 'international' : 'domestic';
       const phrases = wanted === 'international'
-        ? [/پروازهای?\s*خارجی/i, /international/i, /^خارجی$/i]
-        : [/پروازهای?\s*داخلی/i, /domestic/i, /^داخلی$/i];
+        ? [/پرواز(?:های)?\s*خارجی/i, /international/i, /^خارجی$/i]
+        : [/پرواز(?:های)?\s*داخلی/i, /domestic/i, /^داخلی$/i];
       const visible = el => {
         const r = el.getBoundingClientRect(), s = getComputedStyle(el);
         return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none';
