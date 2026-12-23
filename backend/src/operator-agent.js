@@ -682,7 +682,8 @@ async function searchAlibabaFlights(query) {
   const routeType = query.routeType === 'international' ? 'international' : 'domestic';
   // Keep each input's own label/container text separate. A whole-form parent
   // used to make both origin and destination match the same input.
-  const readFields = () => page.evaluate(() => Array.from(document.querySelectorAll('input,select,textarea'))
+  let supplierFrame = page.mainFrame();
+  const readFields = () => supplierFrame.evaluate(() => Array.from(document.querySelectorAll('input,select,textarea'))
     .map((el, domIndex) => {
       const labels = el.labels ? Array.from(el.labels).map(x => x.innerText).join(' ') : '';
       const labelledBy = (el.getAttribute('aria-labelledby') || '').split(/\s+/)
@@ -763,6 +764,7 @@ async function searchAlibabaFlights(query) {
     }, { routeType }).catch(error => ({ found:false, clicked:false, error:String(error) }));
     tabSelection.framesChecked++;
     if (result.found) {
+      supplierFrame = frame;
       tabSelection = { ...tabSelection, ...result, frameUrl:frame.url(), framesChecked:tabSelection.framesChecked };
       break;
     }
@@ -777,7 +779,7 @@ async function searchAlibabaFlights(query) {
   }
   if (tabSelection.clicked) {
     await page.waitForTimeout(900);
-    await page.waitForFunction(() => {
+    await supplierFrame.waitForFunction(() => {
       const visible = el => { const r=el.getBoundingClientRect(),s=getComputedStyle(el);return r.width>0&&r.height>0&&s.display!=='none'&&s.visibility!=='hidden'; };
       return Array.from(document.querySelectorAll('input,select,textarea')).filter(visible).length >= 2;
     }, { timeout: 7000 }).catch(() => {});
@@ -789,7 +791,7 @@ async function searchAlibabaFlights(query) {
     throw new Error('تب پرواز انتخاب شد، اما دو فیلد مستقل مبدأ و مقصد شناسایی نشدند؛ جست‌وجو اجرا نشد.');
   }
 
-  const locatorFor = field => page.locator('input,select,textarea').nth(field.domIndex);
+  const locatorFor = field => supplierFrame.locator('input,select,textarea').nth(field.domIndex);
   const findField = (fieldsNow, pattern, excludedIndex) =>
     fieldsNow.find(f => f.visible && !f.disabled && f.domIndex !== excludedIndex && pattern.test(f.text));
   const fillCity = async (field, city) => {
