@@ -868,11 +868,22 @@ async function searchAlibabaFlights(query) {
   const cityMatches = (actual, requested) => {
     const a = normalizeSupplierText(actual).split('(')[0].trim();
     const r = normalizeSupplierText(requested).split('(')[0].trim();
-    return Boolean(a && r && (actual.includes(requested) || a === r || a.startsWith(r) || r.startsWith(a)));
+    return Boolean(a && r && (a === r || a.includes(r) || r.includes(a)));
   };
-  const formRouteVerified = cityMatches(originValue, query.origin) && cityMatches(destinationValue, query.destination);
+  const originMatches = cityMatches(originValue, query.origin);
+  const destinationMatches = cityMatches(destinationValue, query.destination);
+  const formRouteVerified = originMatches && destinationMatches;
   if (!formRouteVerified) {
-    throw new Error('مبدأ یا مقصد انتخاب‌شده در فرم تأمین‌کننده با درخواست شما تطبیق ندارد؛ جست‌وجو اجرا نشد.');
+    const routeDiagnostics = {
+      requested: { origin: String(query.origin || ''), destination: String(query.destination || '') },
+      selected: { origin: originValue, destination: destinationValue },
+      matches: { origin: originMatches, destination: destinationMatches },
+      fields: {
+        origin: { index: routeFields.origin.domIndex, label: routeFields.origin.text },
+        destination: { index: routeFields.destination.domIndex, label: routeFields.destination.text }
+      }
+    };
+    throw new Error('مبدأ یا مقصد انتخاب‌شده در فرم تأمین‌کننده با درخواست شما تطبیق ندارد؛ جست‌وجو اجرا نشد. جزئیات تشخیصی: ' + JSON.stringify(routeDiagnostics).slice(0, 1800));
   }
 
   const searchButtons = page.locator('button:visible,input[type="submit"]:visible,[role="button"]:visible');
