@@ -304,8 +304,8 @@ test('supplier text normalization matches Persian and Arabic city spellings', ()
 
 test('only visible-text blocks with a time, currency price, and flight clue are accepted', () => {
   const blocks = extractPricedFlightBlocks([
-    'پرواز ایران ایر تهران مشهد 07:30 ۱,۲۳۴,۵۰۰ تومان',
-    'Flight IR 123 09:45 2,345,000 Rial',
+    'پرواز ایران ایر تهران مشهد 07:30 09:00 ۱,۲۳۴,۵۰۰ تومان',
+    'Flight IR 123 09:45 12:15 2,345,000 Rial',
     '07:30 1,234,000 تومان',
     'پرواز ایران ایر 1,234,000 تومان',
     'داشبورد فروش و گزارش مالی'
