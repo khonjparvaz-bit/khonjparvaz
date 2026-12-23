@@ -711,52 +711,69 @@ async function searchAlibabaFlights(query) {
   // Always select the requested flight tab, even when the default domestic
   // form already exposes origin/destination inputs. Otherwise international
   // searches can silently continue in the domestic form.
-  const tabSelection = await page.evaluate(({ routeType }) => {
-    const wanted = routeType === 'international' ? 'international' : 'domestic';
-    const phrases = wanted === 'international'
-      ? [/پروازهای?\s*خارجی/i, /international/i, /^خارجی$/i]
-      : [/پروازهای?\s*داخلی/i, /domestic/i, /^داخلی$/i];
-    const visible = el => {
-      const r = el.getBoundingClientRect(), s = getComputedStyle(el);
-      return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none';
-    };
-    const norm = value => String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
-    const nodes = Array.from(document.querySelectorAll(
-      'a,button,[role="tab"],[role="button"],[aria-controls],[data-tab],[data-testid],[onclick],li,div,span'
-    )).filter(visible).map(el => {
-      const text = norm(el.innerText || el.textContent);
-      const attrs = norm(['aria-label','title','data-tab','data-testid','data-value','id']
-        .map(name => el.getAttribute(name)).filter(Boolean).join(' '));
-      const label = [text, attrs].filter(Boolean).join(' ');
-      const phraseIndex = phrases.findIndex(rx => rx.test(label));
-      if (phraseIndex < 0 || text.length > 100) return null;
-      let control = el;
-      for (let depth = 0; depth < 5 && control; depth++, control = control.parentElement) {
-        const cls = String(control.className || '');
-        const interactive = control.matches('a,button,[role="tab"],[role="button"],[onclick]') ||
-          control.hasAttribute('aria-controls') || control.hasAttribute('data-tab') ||
-          /tab|nav-item|menu-item/i.test(cls) || getComputedStyle(control).cursor === 'pointer';
-        if (interactive) break;
+  // Alibaba can render its flight navigation inside an iframe. Inspect the
+  // main document and every child frame; never continue unless the requested
+  // tab is positively identified in one of them.
+  let tabSelection = { found:false, clicked:false, framesChecked:0, diagnostics:[] };
+  for (const frame of page.frames()) {
+    const result = await frame.evaluate(({ routeType }) => {
+      const wanted = routeType === 'international' ? 'international' : 'domestic';
+      const phrases = wanted === 'international'
+        ? [/پروازهای?\\s*خارجی/i, /international/i, /^خارجی$/i]
+        : [/پروازهای?\\s*داخلی/i, /domestic/i, /^داخلی$/i];
+      const visible = el => {
+        const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+        return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none';
+      };
+      const norm = value => String(value || '').replace(/[\\s\\u00a0]+/g, ' ').trim().toLowerCase();
+      const selector = 'a,button,[role="tab"],[role="button"],[aria-controls],[data-tab],[data-testid],[onclick],li,div,span';
+      const all = Array.from(document.querySelectorAll(selector)).filter(visible);
+      const nodes = all.map(el => {
+        const text = norm(el.innerText || el.textContent);
+        const attrs = norm(['aria-label','title','data-tab','data-testid','data-value','id']
+          .map(name => el.getAttribute(name)).filter(Boolean).join(' '));
+        const label = [text, attrs].filter(Boolean).join(' ');
+        const phraseIndex = phrases.findIndex(rx => rx.test(label));
+        if (phraseIndex < 0 || text.length > 120) return null;
+        let control = el;
+        for (let depth = 0; depth < 6 && control; depth++, control = control.parentElement) {
+          const cls = typeof control.className === 'string' ? control.className : '';
+          const interactive = control.matches('a,button,[role="tab"],[role="button"],[onclick]') ||
+            control.hasAttribute('aria-controls') || control.hasAttribute('data-tab') ||
+            /tab|nav-item|menu-item/i.test(cls) || getComputedStyle(control).cursor === 'pointer';
+          if (interactive) break;
+        }
+        if (!control || !visible(control)) return null;
+        const state = control.getAttribute('aria-selected') || control.getAttribute('aria-pressed') ||
+          control.getAttribute('data-state') || control.getAttribute('aria-current') || '';
+        const cls = typeof control.className === 'string' ? control.className : '';
+        const active = /active|selected|current|is-active/i.test(cls) ||
+          /^(true|active|page)$/i.test(state);
+        const score = phraseIndex === 0 ? 100 : phraseIndex === 1 ? 80 : 60;
+        return { control, label, active, score, length:text.length };
+      }).filter(Boolean).sort((a,b) => b.score-a.score || a.length-b.length);
+      const target = nodes[0];
+      if (!target) {
+        const visibleLabels = all.map(el => norm(el.innerText || el.textContent))
+          .filter(t => t && t.length <= 45).slice(0, 35);
+        return { found:false, clicked:false, visibleLabels };
       }
-      if (!control || !visible(control)) return null;
-      const state = control.getAttribute('aria-selected') || control.getAttribute('aria-pressed') ||
-        control.getAttribute('data-state') || control.getAttribute('aria-current') || '';
-      const cls = String(control.className || '');
-      const active = /active|selected|current|is-active/i.test(cls) ||
-        /^(true|active|page)$/i.test(state);
-      const score = phraseIndex === 0 ? 100 : phraseIndex === 1 ? 80 : 60;
-      return { control, label, active, score, length: text.length };
-    }).filter(Boolean).sort((a,b) => b.score-a.score || a.length-b.length);
-    const target = nodes[0];
-    if (!target) return { found:false, clicked:false };
-    if (target.active) return { found:true, clicked:false, active:true, label:target.label };
-    target.control.click();
-    return { found:true, clicked:true, active:false, label:target.label };
-  }, { routeType }).catch(() => ({ found:false, clicked:false }));
+      if (!target.active) target.control.click();
+      return { found:true, clicked:!target.active, active:target.active, label:target.label };
+    }, { routeType }).catch(error => ({ found:false, clicked:false, error:String(error) }));
+    tabSelection.framesChecked++;
+    if (result.found) {
+      tabSelection = { ...tabSelection, ...result, frameUrl:frame.url(), framesChecked:tabSelection.framesChecked };
+      break;
+    }
+    if (tabSelection.diagnostics.length < 4) {
+      tabSelection.diagnostics.push({ frameUrl:frame.url(), ...result });
+    }
+  }
 
   if (!tabSelection.found) {
     throw new Error('گزینه ' + (routeType === 'international' ? 'پرواز خارجی' : 'پرواز داخلی') +
-      ' در صفحه فعلی علی‌بابا شناسایی نشد؛ برای جلوگیری از جست‌وجو در بخش اشتباه متوقف شد.');
+      ' در صفحه فعلی علی‌بابا شناسایی نشد؛ برای جلوگیری از جست‌وجو در بخش اشتباه متوقف شد. جزئیات تشخیصی: ' + JSON.stringify(tabSelection).slice(0, 3500));
   }
   if (tabSelection.clicked) {
     await page.waitForTimeout(900);
