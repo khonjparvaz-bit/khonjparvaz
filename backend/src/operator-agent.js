@@ -421,23 +421,45 @@ function normalizeSupplierText(value) {
 
 function extractPricedFlightBlocks(blocks) {
   const timeMatches = value => value.match(/(?:^|\s)[0-9۰-۹٠-٩]{1,2}:[0-9۰-۹٠-٩]{2}(?=\s|$)/g) || [];
-  // Accept a price only when the same result card also has flight times and a carrier clue.
   const hasPrice = value => /[0-9۰-۹٠-٩,٬،]{5,}\s*(?:تومان|ریال|rial|irr)|(?:تومان|ریال|rial|irr)\s*[0-9۰-۹٠-٩,٬،]{5,}|(?:^|\s)[0-9۰-۹٠-٩][0-9۰-۹٠-٩,٬،]{5,}(?:\s|$)/i.test(value);
   const hasFlightClue = value => /پرواز|هواپیم|flight|airline|آسمان|ماهان|ایران\s*ایر|قشم\s*ایر|زاگرس|کاسپین|کیش\s*ایر|وارش|تابان|معراج|پویا|فلای|بوئینگ|ایرباس|boeing|airbus|[a-z]{2}\s?[0-9۰-۹٠-٩]{2,}/i.test(value);
   const unavailable = /تکمیل\s*ظرفیت|ظرفیت\s*تکمیل|کنسل\s*شده|لغو\s*شده|ناموجود|sold\s*out|cancelled|canceled|unavailable/i;
   const hasOneSelection = value => (value.match(/انتخاب\s*پرواز|select\s*flight/gi) || []).length <= 1;
-  return [...new Set((blocks || []).map(value => String(value || '').replace(/\s+/g, ' ').trim())
+  const cleanCardText = value => value
+    .replace(/^تا\s*کنون\s*[0-9۰-۹٠-٩]+\s*نتیجه\s*یافت\s*شده\s*است\s*[:：-]?\s*/i, '')
+    .replace(/\s+بلیط\s+هواپیما\b[\s\S]*$/i, '')
+    .replace(/\s+/g, ' ').trim();
+
+  const candidates = (blocks || []).map(value => cleanCardText(String(value || '')))
     .filter(value => value.length > 25 && value.length < 1800)
     .filter(value => {
       const normalized = normalizeSupplierText(value);
       const times = timeMatches(normalized).length;
-      // Reject page/list containers that aggregate many flights and repeated times.
-      // One itinerary can have up to two legs, hence at most four time values.
       return times >= 2 && times <= 4 && hasOneSelection(normalized) &&
         !unavailable.test(normalized) && hasPrice(normalized) && hasFlightClue(normalized);
-    }))].sort((a, b) => a.length - b.length).slice(0, 40);
-}
+    })
+    .sort((a, b) => a.length - b.length);
 
+  // Nested DOM nodes may expose the same card with a result-count prefix or SEO footer.
+  // Keep the shortest clean card for each flight identity.
+  const seenFlights = new Set();
+  const unique = [];
+  for (const card of candidates) {
+    const normalized = normalizeSupplierText(card);
+    const times = timeMatches(normalized).map(value => normalizeSupplierText(value).trim()).join('|');
+    const prices = (normalized.match(/[0-9۰-۹٠-٩,٬،]{5,}/g) || [])
+      .map(value => value.replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+        .replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[,٬،]/g, ''))
+      .join('|');
+    const carrier = (normalized.match(/نسیم\s*ایر|معراج|زاگرس|آسمان|ماهان|ایران\s*ایر|قشم\s*ایر|کاسپین|کیش\s*ایر|وارش|تابان|پویا|فلای\s*پرشیا|آساجت|رایمون|boeing|airbus|بوئینگ|ایرباس/i) || [''])[0];
+    const flightCode = (normalized.match(/\b[a-z]{2}\s?[0-9۰-۹٠-٩]{2,}\b/i) || [''])[0];
+    const key = [times, prices, normalizeSupplierText(carrier), normalizeSupplierText(flightCode)].join('::');
+    if (seenFlights.has(key)) continue;
+    seenFlights.add(key);
+    unique.push(card);
+  }
+  return unique.slice(0, 40);
+}
 async function setSupplierDate(page, field, dateValue, readFields, locatorFor) {
   const input = locatorFor(field);
   const readonly = await input.evaluate(el => el.readOnly || el.hasAttribute('readonly')).catch(() => false);
