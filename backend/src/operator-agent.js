@@ -527,10 +527,17 @@ async function setSupplierDate(page, field, dateValue, readFields, locatorFor) {
 
     const digitForms = new Set([pDay, String(Number(pDay)), String(Number(pDay)).padStart(2,'0')]);
     const cellRoot = jalaliCalendar?.querySelector('.calendar-grid') || root;
-    // Alibaba currently renders day numbers as plain nested divs inside
-    // .calendar-grid (not buttons or elements with day/date classes). Inspect
-    // every visible descendant and select an exact day-text leaf so weekday
-    // labels, adjacent-month cells, and ancestor containers are never clicked.
+    // Convert the target Gregorian date to its weekday and derive the exact
+    // calendar-grid slot for that Jalali day. This prevents clicking a
+    // duplicate day number belonging to the previous/next month.
+    const firstOfTargetMonth = new Date(target);
+    firstOfTargetMonth.setUTCDate(firstOfTargetMonth.getUTCDate() - (Number(pDay) - 1));
+    const firstDayOffset = (firstOfTargetMonth.getUTCDay() + 1) % 7; // Saturday = 0
+    const expectedSlot = firstDayOffset + Number(pDay) - 1;
+    const gridChildren = Array.from(cellRoot.children);
+    const expectedGridCell = gridChildren[expectedSlot] || null;
+    // Alibaba renders day numbers as plain nested divs. Find exact text leaves,
+    // but prefer only the cell at the mathematically correct month/day position.
     const cells = Array.from(cellRoot.querySelectorAll('*'))
       .filter(visible)
       .filter(el => digitForms.has(normalize(el.innerText || el.textContent)))
@@ -542,11 +549,16 @@ async function setSupplierDate(page, field, dateValue, readFields, locatorFor) {
           el.getAttribute('aria-disabled') !== 'true' && !el.disabled;
       });
     const candidates = cells;
-    if (candidates.length && monthVisible) {
-      const cell = candidates[0];
-      const clickable = cell.closest('button,[role="gridcell"],[role="button"],td') || cell;
+    const expectedCellLeaf = expectedGridCell && cells.find(el =>
+      expectedGridCell === el || expectedGridCell.contains(el));
+    const selectedCell = expectedCellLeaf ||
+      (candidates.length === 1 ? candidates[0] : null);
+    if (selectedCell && monthVisible) {
+      const clickable = selectedCell.closest('button,[role="gridcell"],[role="button"],td') || selectedCell;
       clickable.click();
-      return { clicked: true, method: 'persian-day-leaf', day: pDay, month: pMonth, year: pYear };
+      return { clicked: true, method: expectedCellLeaf ? 'jalali-grid-position' : 'unique-day-leaf',
+        day: pDay, month: pMonth, year: pYear, weekday: target.getUTCDay(), expectedSlot,
+        candidateCount: candidates.length };
     }
 
     // Some calendar widgets expose a Gregorian ISO date on a descendant even
