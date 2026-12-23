@@ -914,7 +914,9 @@ async function searchAlibabaFlights(query) {
     throw new Error('مبدأ یا مقصد انتخاب‌شده در فرم تأمین‌کننده با درخواست شما تطبیق ندارد؛ جست‌وجو اجرا نشد. جزئیات تشخیصی: ' + JSON.stringify(routeDiagnostics).slice(0, 1800));
   }
 
-  const searchButtons = page.locator('button:visible,input[type="submit"]:visible,[role="button"]:visible');
+  // The selected flight form may live inside an Alibaba iframe. Search and
+  // result extraction must use the supplier frame, not the top-level dashboard.
+  const searchButtons = supplierFrame.locator('button:visible,input[type="submit"]:visible,[role="button"]:visible');
   let clicked = false;
   for (let i = 0; i < await searchButtons.count(); i++) {
     const button = searchButtons.nth(i);
@@ -925,17 +927,11 @@ async function searchAlibabaFlights(query) {
       break;
     }
   }
-  if (!clicked) throw new Error('فرم پرواز باز شد اما دکمه جست‌وجو پیدا نشد؛ هیچ نتیجه‌ای ساخته نشد.');
+  if (!clicked) throw new Error('فرم پرواز باز شد اما دکمه جست‌وجو در همان بخش تأمین‌کننده پیدا نشد؛ هیچ نتیجه‌ای ساخته نشد.');
 
-  await page.waitForTimeout(4500);
   assertSupplierOrigin(session);
-  if (await isHumanVerificationRequired(page)) {
-    session.state = 'needs_human';
-    throw new Error('علی‌بابا تأیید انسانی درخواست کرده است؛ جست‌وجو متوقف شد.');
-  }
-
-  const visible = await page.evaluate(() => {
-    const clean = value => String(value || '').replace(/\s+/g, ' ').trim();
+  const readVisibleResults = frame => frame.evaluate(() => {
+    const clean = value => String(value || '').replace(/\\s+/g, ' ').trim();
     const isVisible = el => {
       const r = el.getBoundingClientRect(), s = getComputedStyle(el);
       return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden';
@@ -946,25 +942,51 @@ async function searchAlibabaFlights(query) {
     const candidates = Array.from(document.querySelectorAll('body *')).filter(isVisible)
       .map(el => clean(el.innerText || el.textContent))
       .filter(value => value.length > 25 && value.length < 1800);
-    return { title: document.title, text: body, inputValues, blocks: candidates };
+    return { title: document.title, text: body, inputValues, blocks: candidates, url: location.href };
   });
-  const pageText = normalizeSupplierText([visible.text, ...(visible.inputValues || [])].join(' '));
-  const requestedOrigin = normalizeSupplierText(query.origin);
-  const requestedDestination = normalizeSupplierText(query.destination);
-  const routeVisible = (pageText.includes(requestedOrigin) && pageText.includes(requestedDestination)) || formRouteVerified;
-  const pricedFlightBlocks = extractPricedFlightBlocks(visible.blocks || []);
-  if (!routeVisible || pricedFlightBlocks.length === 0) {
-    const reason = !routeVisible
-      ? 'مسیر انتخابی در فرم تأمین‌کننده قابل تأیید نبود'
-      : 'بلوک قابل اتکایی شامل ساعت پرواز و مبلغ قابل تشخیص پیدا نشد';
-    throw new Error('جست‌وجوی علی‌بابا انجام شد، اما ' + reason + '؛ صفحه داشبورد یا اطلاعات ناقص به‌عنوان پرواز نمایش داده نشد.');
+
+  // Results may render asynchronously or in a sibling frame. Poll briefly
+  // and accept only a frame containing verifiable priced flight cards.
+  let visible = null;
+  let pricedFlightBlocks = [];
+  let diagnostics = [];
+  for (let attempt = 0; attempt < 15; attempt++) {
+    assertSupplierOrigin(session);
+    if (await isHumanVerificationRequired(page)) {
+      session.state = 'needs_human';
+      session.message = 'علی‌بابا تأیید انسانی درخواست کرده است؛ جست‌وجو متوقف شد.';
+      throw new Error(session.message);
+    }
+    diagnostics = [];
+    for (const frame of page.frames()) {
+      const candidate = await readVisibleResults(frame).catch(() => null);
+      if (!candidate) continue;
+      const blocks = extractPricedFlightBlocks(candidate.blocks || []);
+      const frameText = normalizeSupplierText([candidate.text, ...(candidate.inputValues || [])].join(' '));
+      const hasRoute = frameText.includes(normalizeSupplierText(query.origin)) &&
+        frameText.includes(normalizeSupplierText(query.destination));
+      diagnostics.push({ url: candidate.url, hasRoute, blockCount: blocks.length,
+        text: candidate.text.slice(0, 500) });
+      if (blocks.length && (hasRoute || formRouteVerified)) {
+        visible = candidate;
+        pricedFlightBlocks = blocks;
+        break;
+      }
+    }
+    if (visible) break;
+    await page.waitForTimeout(800);
   }
 
-  session.url = page.url();
+  if (!visible || pricedFlightBlocks.length === 0) {
+    throw new Error('جست‌وجوی علی‌بابا ارسال شد، اما در هیچ قاب قابل مشاهده‌ای نتیجه‌ای شامل ساعت پرواز و مبلغ معتبر پیدا نشد؛ داشبورد یا اطلاعات ناقص نمایش داده نشد. جزئیات: ' +
+      JSON.stringify({ routeVerifiedInForm: formRouteVerified, frames: diagnostics }).slice(0, 3500));
+  }
+
+  session.url = new URL(visible.url).origin + new URL(visible.url).pathname;
   session.title = visible.title;
   return { supplier: 'alibaba', live: true, searchedAt: new Date().toISOString(),
     resultText: visible.text, resultBlocks: pricedFlightBlocks,
-    url: new URL(page.url()).origin + new URL(page.url()).pathname };
+    url: new URL(visible.url).origin + new URL(visible.url).pathname };
 }
 
 module.exports = { searchAlibabaFlights, SUPPLIERS, hasHumanVerificationText, isTransactionAction, isSafeClickLabel, normalizeSupplierText, extractPricedFlightBlocks,
