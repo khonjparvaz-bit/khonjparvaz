@@ -420,18 +420,21 @@ function normalizeSupplierText(value) {
 }
 
 function extractPricedFlightBlocks(blocks) {
-  const hasTime = value => /(?:^|\s)[0-9۰-۹٠-٩]{1,2}:[0-9۰-۹٠-٩]{2}(?:\s|$)/.test(value);
-  // Supplier cards do not always append a currency unit to the displayed fare.
-  // Accept a six-digit standalone amount only when the same card also has a flight time
-  // and a carrier/flight clue; never manufacture or convert a price.
-  const hasPrice = value => /[0-9۰-۹٠-٩,٬،]{5,}\s*(?:تومان|ریال|rial|irr)|(?:تومان|ریال|rial|irr)\s*[0-9۰-۹٠-٩,٬،]{5,}|(?:^|\\s)[0-9۰-۹٠-٩][0-9۰-۹٠-٩,٬،]{5,}(?:\\s|$)/i.test(value);
-  // Alibaba result cards often show carrier names or aircraft models without the word flight.
+  const timeMatches = value => value.match(/(?:^|\s)[0-9۰-۹٠-٩]{1,2}:[0-9۰-۹٠-٩]{2}(?=\s|$)/g) || [];
+  // Accept a price only when the same result card also has flight times and a carrier clue.
+  const hasPrice = value => /[0-9۰-۹٠-٩,٬،]{5,}\s*(?:تومان|ریال|rial|irr)|(?:تومان|ریال|rial|irr)\s*[0-9۰-۹٠-٩,٬،]{5,}|(?:^|\s)[0-9۰-۹٠-٩][0-9۰-۹٠-٩,٬،]{5,}(?:\s|$)/i.test(value);
   const hasFlightClue = value => /پرواز|هواپیم|flight|airline|آسمان|ماهان|ایران\s*ایر|قشم\s*ایر|زاگرس|کاسپین|کیش\s*ایر|وارش|تابان|معراج|پویا|فلای|بوئینگ|ایرباس|boeing|airbus|[a-z]{2}\s?[0-9۰-۹٠-٩]{2,}/i.test(value);
+  const unavailable = /تکمیل\s*ظرفیت|ظرفیت\s*تکمیل|کنسل\s*شده|لغو\s*شده|ناموجود|sold\s*out|cancelled|canceled|unavailable/i;
+  const hasOneSelection = value => (value.match(/انتخاب\s*پرواز|select\s*flight/gi) || []).length <= 1;
   return [...new Set((blocks || []).map(value => String(value || '').replace(/\s+/g, ' ').trim())
     .filter(value => value.length > 25 && value.length < 1800)
     .filter(value => {
       const normalized = normalizeSupplierText(value);
-      return hasTime(normalized) && hasPrice(normalized) && hasFlightClue(normalized);
+      const times = timeMatches(normalized).length;
+      // Reject page/list containers that aggregate many flights and repeated times.
+      // One itinerary can have up to two legs, hence at most four time values.
+      return times >= 2 && times <= 4 && hasOneSelection(normalized) &&
+        !unavailable.test(normalized) && hasPrice(normalized) && hasFlightClue(normalized);
     }))].sort((a, b) => a.length - b.length).slice(0, 40);
 }
 
