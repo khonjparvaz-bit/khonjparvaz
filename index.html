@@ -81,7 +81,7 @@ function jalaliParts(d){const p={};jalaliFormat.formatToParts(d).forEach(x=>{if(
 function gregorianParts(d){return {y:d.getUTCFullYear(),m:d.getUTCMonth()+1}}
 const jalaliMonths=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
 function dualLabel(iso){if(!iso)return '';const p=jalaliParts(utcDate(iso));return faDigits(p.y+'/'+String(p.m).padStart(2,'0')+'/'+String(p.d).padStart(2,'0'))+'  |  '+iso.replaceAll('-','/')}
-function jalaliDays(y,m){const out=[],base=Date.UTC(y+621,0,1,12);for(let i=-100;i<370;i++){const d=new Date(base+i*86400000),p=jalaliParts(d);if(p.y===y&&p.m===m)out.push({iso:isoOf(d),day:p.d,offset:(d.getUTCDay()+1)%7})}return out}
+function jalaliDays(y,m){const out=[],base=Date.UTC(y+621,0,1,12);for(let i=-100;i<800;i++){const d=new Date(base+i*86400000),p=jalaliParts(d);if(p.y===y&&p.m===m)out.push({iso:isoOf(d),day:p.d,offset:(d.getUTCDay()+1)%7})}return out}
 function monthShift(y,m,n){const v=y*12+m-1+n;return {y:Math.floor(v/12),m:(v%12+12)%12+1}}
 function calendarPicker(display,input,pop,minDate){
  let mode='jalali',view=jalaliParts(new Date());
