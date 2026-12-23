@@ -585,7 +585,7 @@
     function jLabel(iso){if(!iso)return '';const p=jParts(dateOf(iso));return faDigits(p.y+'/'+String(p.m).padStart(2,'0')+'/'+String(p.d).padStart(2,'0'));}
     function gLabel(iso){if(!iso)return '';const p=iso.split('-');return p[0]+'/'+p[1]+'/'+p[2];}
     function dualDateLabel(iso){return iso?jLabel(iso)+'  |  '+gLabel(iso):'';}
-    function jDates(y,m){const out=[],base=Date.UTC(y+621,0,1,12);for(let i=-100;i<370;i++){const d=new Date(base+i*86400000),p=jParts(d);if(p.y===y&&p.m===m)out.push({iso:isoDate(d),day:p.d,wd:(d.getUTCDay()+1)%7});}return out;}
+    function jDates(y,m){const out=[],base=Date.UTC(y+621,0,1,12);for(let i=-100;i<800;i++){const d=new Date(base+i*86400000),p=jParts(d);if(p.y===y&&p.m===m)out.push({iso:isoDate(d),day:p.d,wd:(d.getUTCDay()+1)%7});}return out;}
     function jShift(y,m,n){const v=y*12+m-1+n;return {y:Math.floor(v/12),m:(v%12+12)%12+1};}
     function gParts(d){return {y:d.getUTCFullYear(),m:d.getUTCMonth()+1};}
     function gDates(y,m){const first=new Date(Date.UTC(y,m-1,1,12)),count=new Date(Date.UTC(y,m,0,12)).getUTCDate(),out=[];for(let day=1;day<=count;day++){const d=new Date(Date.UTC(y,m-1,day,12));out.push({iso:isoDate(d),day,wd:d.getUTCDay()});}return {days:out,offset:first.getUTCDay()};}
