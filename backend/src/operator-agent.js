@@ -478,7 +478,7 @@ async function setSupplierDate(page, field, dateValue, readFields, locatorFor) {
     const normalize = value => String(value || '').normalize('NFKC')
       .replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
       .replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
-      .replace(/\\s+/g, ' ').trim().toLowerCase();
+      .replace(/\s+/g, ' ').trim().toLowerCase();
     const [gy, gm, gd] = dateValue.split('-').map(Number);
     const target = new Date(Date.UTC(gy, gm - 1, gd, 12));
     const persian = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
@@ -492,7 +492,7 @@ async function setSupplierDate(page, field, dateValue, readFields, locatorFor) {
       'فروردین':1,'اردیبهشت':2,'خرداد':3,'تیر':4,'مرداد':5,'شهریور':6,
       'مهر':7,'آبان':8,'آذر':9,'دی':10,'بهمن':11,'اسفند':12
     };
-    const monthNum = monthAliases[part('month').replace(/\\s+/g,'')] || 0;
+    const monthNum = monthAliases[part('month').replace(/\s+/g,'')] || 0;
 
     const allVisible = Array.from(document.querySelectorAll('body *')).filter(visible);
     const popupRoots = allVisible.filter(el => {
@@ -527,25 +527,26 @@ async function setSupplierDate(page, field, dateValue, readFields, locatorFor) {
 
     const digitForms = new Set([pDay, String(Number(pDay)), String(Number(pDay)).padStart(2,'0')]);
     const cellRoot = jalaliCalendar?.querySelector('.calendar-grid') || root;
-    const cells = Array.from(cellRoot.querySelectorAll('button,[role="gridcell"],[role="button"],td,[class*="day"],[class*="Day"],[class*="date"],[class*="Date"]'))
+    // Alibaba currently renders day numbers as plain nested divs inside
+    // .calendar-grid (not buttons or elements with day/date classes). Inspect
+    // every visible descendant and select an exact day-text leaf so weekday
+    // labels, adjacent-month cells, and ancestor containers are never clicked.
+    const cells = Array.from(cellRoot.querySelectorAll('*'))
       .filter(visible)
       .filter(el => digitForms.has(normalize(el.innerText || el.textContent)))
       .filter(el => {
         const c = String(el.className || '');
-        return !/disabled|outside|other|prev|next|adjacent|muted|unavailable/i.test(c) &&
+        const hasExactChild = Array.from(el.children).some(child =>
+          digitForms.has(normalize(child.innerText || child.textContent)));
+        return !hasExactChild && !/disabled|outside|other|prev|next|adjacent|muted|unavailable/i.test(c) &&
           el.getAttribute('aria-disabled') !== 'true' && !el.disabled;
       });
-    const exact = cells.filter(el => {
-      const c = String(el.className || '');
-      return /day|date|cell|grid/i.test(c) || ['BUTTON','TD'].includes(el.tagName) ||
-        ['gridcell','button'].includes(el.getAttribute('role'));
-    });
-    const candidates = exact.length ? exact : cells;
+    const candidates = cells;
     if (candidates.length && monthVisible) {
       const cell = candidates[0];
       const clickable = cell.closest('button,[role="gridcell"],[role="button"],td') || cell;
       clickable.click();
-      return { clicked: true, method: 'persian-day-cell', day: pDay, month: pMonth, year: pYear };
+      return { clicked: true, method: 'persian-day-leaf', day: pDay, month: pMonth, year: pYear };
     }
 
     // Some calendar widgets expose a Gregorian ISO date on a descendant even
