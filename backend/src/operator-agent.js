@@ -549,16 +549,52 @@ async function setSupplierDate(page, field, dateValue, readFields, locatorFor) {
           el.getAttribute('aria-disabled') !== 'true' && !el.disabled;
       });
     const candidates = cells;
-    const expectedCellLeaf = expectedGridCell && cells.find(el =>
-      expectedGridCell === el || expectedGridCell.contains(el));
-    const selectedCell = expectedCellLeaf ||
-      (candidates.length === 1 ? candidates[0] : null);
+    // Do not assume the supplier's DOM column order is Saturday-first.
+    // Read the visible weekday header and match the requested weekday by its
+    // actual screen column. This avoids a one-column shift when the supplier
+    // renders its calendar Sunday-first or reverses the grid for RTL.
+    const weekdayNames = {
+      'شنبه': 6, 'ش': 6, 'یکشنبه': 0, 'ی': 0, 'یک': 0,
+      'دوشنبه': 1, 'د': 1, 'سهشنبه': 2, 'سه شنبه': 2, 'س': 2,
+      'چهارشنبه': 3, 'چ': 3, 'پنجشنبه': 4, 'پ': 4,
+      'جمعه': 5, 'ج': 5
+    };
+    const headerRoot = jalaliCalendar || root;
+    const weekdayHeaders = Array.from(headerRoot.querySelectorAll('*'))
+      .filter(visible)
+      .filter(el => el.children.length === 0)
+      .map(el => ({ el, label: normalize(el.innerText || el.textContent),
+        rect: el.getBoundingClientRect() }))
+      .filter(x => Object.prototype.hasOwnProperty.call(weekdayNames, x.label) &&
+        x.rect.width > 0 && x.rect.height > 0);
+    const targetWeekday = target.getUTCDay();
+    const matchingHeaders = weekdayHeaders.filter(x => weekdayNames[x.label] === targetWeekday);
+    const headerColumn = matchingHeaders.length
+      ? matchingHeaders.sort((a,b) => a.rect.top - b.rect.top)[0].rect.left +
+        matchingHeaders.sort((a,b) => a.rect.top - b.rect.top)[0].rect.width / 2
+      : null;
+    const positionedCandidates = candidates.map(el => {
+      const r = el.getBoundingClientRect();
+      return { el, x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+    let selectedCell = candidates.length === 1 ? candidates[0] : null;
+    let selectionMethod = candidates.length === 1 ? 'unique-day-leaf' : null;
+    if (!selectedCell && headerColumn !== null) {
+      const sameColumn = positionedCandidates
+        .map(x => ({ ...x, distance: Math.abs(x.x - headerColumn) }))
+        .sort((a,b) => a.distance - b.distance);
+      if (sameColumn.length && (sameColumn.length === 1 ||
+          sameColumn[0].distance + 3 < sameColumn[1].distance)) {
+        selectedCell = sameColumn[0].el;
+        selectionMethod = 'weekday-header-column';
+      }
+    }
     if (selectedCell && monthVisible) {
       const clickable = selectedCell.closest('button,[role="gridcell"],[role="button"],td') || selectedCell;
       clickable.click();
-      return { clicked: true, method: expectedCellLeaf ? 'jalali-grid-position' : 'unique-day-leaf',
-        day: pDay, month: pMonth, year: pYear, weekday: target.getUTCDay(), expectedSlot,
-        candidateCount: candidates.length };
+      return { clicked: true, method: selectionMethod,
+        day: pDay, month: pMonth, year: pYear, weekday: targetWeekday, expectedSlot,
+        headerColumnFound: headerColumn !== null, candidateCount: candidates.length };
     }
 
     // Some calendar widgets expose a Gregorian ISO date on a descendant even
