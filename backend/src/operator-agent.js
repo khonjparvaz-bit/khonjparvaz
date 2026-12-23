@@ -707,37 +707,69 @@ async function searchAlibabaFlights(query) {
 
   let fields = await readFields();
   let routeFields = getRouteFields(fields);
-  if (!routeFields.origin || !routeFields.destination) {
-    const clicked = await page.evaluate(({ routeType }) => {
-      const pattern = routeType === 'international'
-        ? /پروازهای?\s*خارجی|پرواز\s*خارجی|خارجی|international/i
-        : /پروازهای?\s*داخلی|پرواز\s*داخلی|داخلی|domestic/i;
-      const visible = el => {
-        const r = el.getBoundingClientRect(), s = getComputedStyle(el);
-        return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none';
-      };
-      const nodes = Array.from(document.querySelectorAll('a,button,[role="button"],[onclick],div,span,li'))
-        .filter(visible).map(el => {
-          const text = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
-          const own = text.length <= 90 && pattern.test(text);
-          const clickable = el.matches('a,button,[role="button"],[onclick]') ||
-            getComputedStyle(el).cursor === 'pointer' ||
-            Boolean(el.closest('a,button,[role="button"],[onclick]'));
-          return { el, text, own, clickable };
-        }).filter(x => x.own && x.clickable).sort((a,b) => a.text.length - b.text.length);
-      const target = nodes[0]?.el;
-      if (!target) return false;
-      (target.closest('a,button,[role="button"],[onclick]') || target).click();
-      return true;
-    }, { routeType }).catch(() => false);
-    if (!clicked) throw new Error('بخش ' + (routeType === 'international' ? 'پرواز خارجی' : 'پرواز داخلی') + ' در داشبورد علی‌بابا پیدا نشد؛ هیچ جست‌وجویی اجرا نشد.');
-    await page.waitForTimeout(1600);
+
+  // Always select the requested flight tab, even when the default domestic
+  // form already exposes origin/destination inputs. Otherwise international
+  // searches can silently continue in the domestic form.
+  const tabSelection = await page.evaluate(({ routeType }) => {
+    const wanted = routeType === 'international' ? 'international' : 'domestic';
+    const phrases = wanted === 'international'
+      ? [/پروازهای?\s*خارجی/i, /international/i, /^خارجی$/i]
+      : [/پروازهای?\s*داخلی/i, /domestic/i, /^داخلی$/i];
+    const visible = el => {
+      const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+      return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none';
+    };
+    const norm = value => String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    const nodes = Array.from(document.querySelectorAll(
+      'a,button,[role="tab"],[role="button"],[aria-controls],[data-tab],[data-testid],[onclick],li,div,span'
+    )).filter(visible).map(el => {
+      const text = norm(el.innerText || el.textContent);
+      const attrs = norm(['aria-label','title','data-tab','data-testid','data-value','id']
+        .map(name => el.getAttribute(name)).filter(Boolean).join(' '));
+      const label = [text, attrs].filter(Boolean).join(' ');
+      const phraseIndex = phrases.findIndex(rx => rx.test(label));
+      if (phraseIndex < 0 || text.length > 100) return null;
+      let control = el;
+      for (let depth = 0; depth < 5 && control; depth++, control = control.parentElement) {
+        const cls = String(control.className || '');
+        const interactive = control.matches('a,button,[role="tab"],[role="button"],[onclick]') ||
+          control.hasAttribute('aria-controls') || control.hasAttribute('data-tab') ||
+          /tab|nav-item|menu-item/i.test(cls) || getComputedStyle(control).cursor === 'pointer';
+        if (interactive) break;
+      }
+      if (!control || !visible(control)) return null;
+      const state = control.getAttribute('aria-selected') || control.getAttribute('aria-pressed') ||
+        control.getAttribute('data-state') || control.getAttribute('aria-current') || '';
+      const cls = String(control.className || '');
+      const active = /active|selected|current|is-active/i.test(cls) ||
+        /^(true|active|page)$/i.test(state) || control.getAttribute('tabindex') === '0';
+      const score = phraseIndex === 0 ? 100 : phraseIndex === 1 ? 80 : 60;
+      return { control, label, active, score, length: text.length };
+    }).filter(Boolean).sort((a,b) => b.score-a.score || a.length-b.length);
+    const target = nodes[0];
+    if (!target) return { found:false, clicked:false };
+    if (target.active) return { found:true, clicked:false, active:true, label:target.label };
+    target.control.click();
+    return { found:true, clicked:true, active:false, label:target.label };
+  }, { routeType }).catch(() => ({ found:false, clicked:false }));
+
+  if (!tabSelection.found) {
+    throw new Error('گزینه ' + (routeType === 'international' ? 'پرواز خارجی' : 'پرواز داخلی') +
+      ' در صفحه فعلی علی‌بابا شناسایی نشد؛ برای جلوگیری از جست‌وجو در بخش اشتباه متوقف شد.');
+  }
+  if (tabSelection.clicked) {
+    await page.waitForTimeout(900);
+    await page.waitForFunction(() => {
+      const visible = el => { const r=el.getBoundingClientRect(),s=getComputedStyle(el);return r.width>0&&r.height>0&&s.display!=='none'&&s.visibility!=='hidden'; };
+      return Array.from(document.querySelectorAll('input,select,textarea')).filter(visible).length >= 2;
+    }, { timeout: 7000 }).catch(() => {});
     assertSupplierOrigin(session);
     fields = await readFields();
     routeFields = getRouteFields(fields);
   }
   if (!routeFields.origin || !routeFields.destination) {
-    throw new Error('فرم پرواز باز شد، اما دو فیلد مستقل مبدأ و مقصد شناسایی نشدند؛ برای جلوگیری از جست‌وجوی مسیر اشتباه متوقف شد.');
+    throw new Error('تب پرواز انتخاب شد، اما دو فیلد مستقل مبدأ و مقصد شناسایی نشدند؛ جست‌وجو اجرا نشد.');
   }
 
   const locatorFor = field => page.locator('input,select,textarea').nth(field.domIndex);
