@@ -797,20 +797,48 @@ async function searchAlibabaFlights(query) {
   const fillCity = async (field, city) => {
     const input = locatorFor(field);
     await input.fill(city, { timeout: 8000 });
-    await page.waitForTimeout(700);
-    // Only inspect actual autocomplete/option elements; do not click arbitrary
-    // navigation list items that happen to contain a city name.
-    const suggestions = page.locator('[role="option"]:visible,[class*="suggest"]:visible,[class*="autocomplete"]:visible,[class*="dropdown"]:visible li');
-    const count = await suggestions.count().catch(() => 0);
+    await page.waitForTimeout(900);
+
+    // Autocomplete options must be read from the same supplier frame as the input.
+    const suggestions = supplierFrame.locator(
+      '[role="option"]:visible,[role="listbox"] [role="option"]:visible,[class*="suggest"]:visible,[class*="autocomplete"]:visible,[class*="dropdown"]:visible li'
+    );
     const wanted = normalizeSupplierText(city);
-    for (let i = 0; i < Math.min(count, 30); i++) {
+    const matchesCity = label => {
+      const normalized = normalizeSupplierText(label);
+      return normalized && normalized.length < 180 &&
+        (normalized === wanted || normalized.startsWith(wanted) ||
+         normalized.includes(' ' + wanted + ' ') || normalized.includes('(' + wanted + ')'));
+    };
+    const count = await suggestions.count().catch(() => 0);
+    let selectedLabel = '';
+    for (let i = 0; i < Math.min(count, 40); i++) {
       const option = suggestions.nth(i);
-      const label = normalizeSupplierText(await option.innerText().catch(() => ''));
-      if (label && label.length < 180 && (label === wanted || label.startsWith(wanted) ||
-          label.includes(' ' + wanted + ' ') || label.includes('(' + wanted + ')'))) {
-        await option.click({ timeout: 3000 }).catch(() => {});
-        return;
+      const label = await option.innerText().catch(() => '');
+      if (!matchesCity(label)) continue;
+      await option.click({ timeout: 5000 });
+      selectedLabel = normalizeSupplierText(label);
+      await page.waitForTimeout(350);
+      break;
+    }
+
+    // Some versions of the supplier autocomplete accept the highlighted
+    // suggestion with Enter rather than exposing a reliably clickable option.
+    let selectedValue = normalizeSupplierText(await locatorFor(field).inputValue().catch(() => ''));
+    if (!selectedValue || !selectedValue.includes(wanted)) {
+      await locatorFor(field).press('ArrowDown', { timeout: 3000 }).catch(() => {});
+      await locatorFor(field).press('Enter', { timeout: 3000 }).catch(() => {});
+      await page.waitForTimeout(350);
+      selectedValue = normalizeSupplierText(await locatorFor(field).inputValue().catch(() => ''));
+    }
+    if (!selectedValue || !(selectedValue === wanted || selectedValue.startsWith(wanted) ||
+        selectedValue.includes(' ' + wanted) || selectedValue.includes('(' + wanted + ')'))) {
+      const visibleOptions = [];
+      for (let i = 0; i < Math.min(count, 8); i++) {
+        visibleOptions.push(normalizeSupplierText(await suggestions.nth(i).innerText().catch(() => '')));
       }
+      throw new Error('انتخاب شهر در فهرست پیشنهادهای علی‌بابا تأیید نشد؛ جست‌وجو اجرا نشد. ' +
+        JSON.stringify({ requested: city, field: field.text, selected: selectedValue, clickedSuggestion: selectedLabel, suggestions: visibleOptions }).slice(0, 1200));
     }
   };
 
