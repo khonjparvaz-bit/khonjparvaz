@@ -446,14 +446,14 @@ function cityAliasValues(value) {
 // request is for a city.
 function cityCandidateInfo(value) {
   const normalized = normalizeSupplierText(value)
-    .replace(/\\s*\\((?:[a-z]{3}|[a-z0-9-]{4,})\\)\\s*$/i, '')
-    .replace(/\\s+(?:\\[[^\\]]+\\])\\s*$/g, '')
+    .replace(/\s*\((?:[a-z]{3}|[a-z0-9-]{4,})\)\s*$/i, '')
+    .replace(/\s+\[[^\]]+\]\s*$/g, '')
     .trim();
-  const airport = /\\b(?:airport|international airport|airfield)\\b|فرودگاه/i.test(normalized);
+  const airport = /\b(?:airport|international airport|airfield)\b|فرودگاه/i.test(normalized);
   const core = normalized
-    .replace(/\\s+(?:airport|international airport|airfield)\\b/gi, '')
-    .replace(/\\s*[-–—,،|]\\s*[^,،|–—-]+$/u, '')
-    .replace(/\\s+/g, ' ').trim();
+    .replace(/\s+(?:airport|international airport|airfield)\b/gi, '')
+    .replace(/\s*[-–—,،|]\s*[^,،|–—-]+$/u, '')
+    .replace(/\s+/g, ' ').trim();
   return { normalized, core, airport };
 }
 
@@ -467,36 +467,19 @@ function cityMatchScore(candidate, requested) {
   const exact = candidateForms.some(a => requestedForms.some(b => a === b));
   if (exact) return info.airport ? 55 : 100;
 
-  // Allow a city followed by country metadata, but never fuzzy-prefix or
-  // substring matches (e.g. "York" must not select "New York").
-  const tokens = info.core.split(/[^\\p{L}\\p{N}]+/u).filter(Boolean);
-  const requestedTokens = requestedForms.flatMap(a => a.split(/[^\\p{L}\\p{N}]+/u)).filter(Boolean);
-  const boundaryMatch = requestedForms.some(form => {
-    const escaped = form.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\function cityAliasValues(value) {
-  const normalized = normalizeSupplierText(value).replace(/[()،,].*$/, '').trim();
-  const aliases = CITY_ALIASES[normalized] || [];
-  const reverse = Object.entries(CITY_ALIASES).find(([, values]) => values.some(alias =>
-    normalizeSupplierText(alias) === normalized))?.[0];
-  return [normalized, ...aliases.map(normalizeSupplierText), ...(reverse ? [reverse] : [])].filter(Boolean);
-}
-
-function cityMatchScore(candidate, requested) {
-  const candidateNorm = normalizeSupplierText(candidate).replace(/[()،,].*$/, '').trim();
-  const requestedNorm = normalizeSupplierText(requested).replace(/[()،,].*$/, '').trim();
-  if (!candidateNorm || !requestedNorm) return 0;
-  const candidateForms = cityAliasValues(candidateNorm);
-  const requestedForms = cityAliasValues(requestedNorm);
-  if (candidateForms.some(a => requestedForms.some(b => a === b))) return 100;
-  if (candidateForms.some(a => requestedForms.some(b => a.startsWith(b) || b.startsWith(a)))) return 94;
-  if (candidateForms.some(a => requestedForms.some(b => a.includes(b) || b.includes(a)))) return 88;
-  const tokens = candidateForms.flatMap(a => a.split(/[^\\p{L}\\p{N}]+/u));
-  if (tokens.some(a => requestedForms.includes(a))) return 86;
-  return 0;
-}
-');
-    return new RegExp('(?:^|[^\\p{L}\\p{N}])' + escaped + '(?:$|[^\\p{L}\\p{N}])', 'u').test(info.core);
+  // Match complete word sequences only; partial city names are unsafe.
+  const candidateTokens = info.core.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const requestedSequences = requestedForms.map(form =>
+    form.split(/[^\p{L}\p{N}]+/u).filter(Boolean)).filter(tokens => tokens.length);
+  const sequenceMatch = requestedSequences.some(wantedTokens => {
+    if (candidateTokens.length < wantedTokens.length ||
+        candidateTokens.length > wantedTokens.length + 1) return false;
+    for (let i = 0; i <= candidateTokens.length - wantedTokens.length; i++) {
+      if (wantedTokens.every((token, j) => candidateTokens[i + j] === token)) return true;
+    }
+    return false;
   });
-  if (boundaryMatch && tokens.length <= requestedTokens.length + 1) return info.airport ? 55 : 94;
+  if (sequenceMatch) return info.airport ? 55 : 94;
   return 0;
 }
 function scoreRouteField(field, role) {
