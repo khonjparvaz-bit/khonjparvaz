@@ -320,7 +320,7 @@ test('only visible-text blocks with a time, currency price, and flight clue are 
 test('live supplier city labels match across languages and country suffixes without fuzzy city guesses', () => {
   assert.equal(cityMatchScore('Istanbul, Turkey (IST)', 'استانبول'), 100);
   assert.equal(cityMatchScore('استانبول - ترکیه', 'Istanbul'), 100);
-  assert.equal(cityMatchScore('تهران', 'Tehran'), 100);
+  assert.equal(cityMatchScore('تهران (فرودگاه مهرآباد)', 'Tehran'), 55);
   assert.equal(cityMatchScore('Dubai International Airport', 'دبی'), 55);
   assert.equal(cityMatchScore('Istanbul Airport (IST)', 'استانبول'), 55);
   assert.equal(cityMatchScore('New York, USA', 'York'), 0);
