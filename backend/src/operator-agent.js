@@ -924,7 +924,7 @@ async function searchAlibabaFlights(query) {
         // Autocomplete suggestions can be replaced during Playwright's
         // stability check. Re-find the exact visible label and click it in one
         // synchronous DOM task so a stale locator cannot be clicked.
-        const expectedLabel = String(ranked[0].label || '').replace(/\\s+/g, ' ').trim();
+        const expectedLabel = String(ranked[0].label || '').replace(/\s+/g, ' ').trim();
         const clicked = await supplierFrame.evaluate(({ selector, expectedLabel }) => {
           const visible = el => {
             const rect = el.getBoundingClientRect(), style = getComputedStyle(el);
@@ -933,7 +933,7 @@ async function searchAlibabaFlights(query) {
           };
           const candidates = Array.from(document.querySelectorAll(selector)).filter(visible);
           const target = candidates.find(el =>
-            String(el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim() === expectedLabel);
+            String(el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim() === expectedLabel);
           if (!target) return false;
           target.scrollIntoView({ block: 'nearest' });
           target.click();
@@ -1099,7 +1099,7 @@ async function searchAlibabaFlights(query) {
 
   assertSupplierOrigin(session);
   const readVisibleResults = frame => frame.evaluate(() => {
-    const clean = value => String(value || '').replace(/\\s+/g, ' ').trim();
+    const clean = value => String(value || '').replace(/\s+/g, ' ').trim();
     const isVisible = el => {
       const r = el.getBoundingClientRect(), s = getComputedStyle(el);
       return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden';
@@ -1113,12 +1113,14 @@ async function searchAlibabaFlights(query) {
     return { title: document.title, text: body, inputValues, blocks: candidates, url: location.href };
   });
 
-  // Results may render asynchronously or in a sibling frame. Poll briefly
-  // and accept only a frame containing verifiable priced flight cards.
+  // Results may render in the original tab, a sibling frame, or a popup.
+  // Inspect only pages that remain on the exact approved HTTPS supplier host.
+  // Never follow or inspect a popup on an unapproved host.
   let visible = null;
   let pricedFlightBlocks = [];
   let diagnostics = [];
-  for (let attempt = 0; attempt < 15; attempt++) {
+  const approvedHost = new URL(SUPPLIERS.alibaba.loginUrl).hostname;
+  for (let attempt = 0; attempt < 60; attempt++) {
     assertSupplierOrigin(session);
     if (await isHumanVerificationRequired(page)) {
       session.state = 'needs_human';
@@ -1126,23 +1128,34 @@ async function searchAlibabaFlights(query) {
       throw new Error(session.message);
     }
     diagnostics = [];
-    for (const frame of page.frames()) {
-      const candidate = await readVisibleResults(frame).catch(() => null);
-      if (!candidate) continue;
-      const blocks = extractPricedFlightBlocks(candidate.blocks || []);
-      const frameText = normalizeSupplierText([candidate.text, ...(candidate.inputValues || [])].join(' '));
-      const hasRoute = frameText.includes(normalizeSupplierText(query.origin)) &&
-        frameText.includes(normalizeSupplierText(query.destination));
-      diagnostics.push({ url: candidate.url, hasRoute, blockCount: blocks.length,
-        text: candidate.text.slice(0, 500) });
-      if (blocks.length && (hasRoute || formRouteVerified)) {
-        visible = candidate;
-        pricedFlightBlocks = blocks;
-        break;
+    const openPages = session.context ? session.context.pages() : [page];
+    for (const candidatePage of openPages) {
+      if (candidatePage.isClosed()) continue;
+      let pageUrl;
+      try { pageUrl = new URL(candidatePage.url()); } catch { continue; }
+      if (pageUrl.protocol !== 'https:' || pageUrl.hostname !== approvedHost) {
+        diagnostics.push({ url: pageUrl.origin, skipped: 'unapproved-origin' });
+        continue;
       }
+      for (const frame of candidatePage.frames()) {
+        const candidate = await readVisibleResults(frame).catch(() => null);
+        if (!candidate) continue;
+        const blocks = extractPricedFlightBlocks(candidate.blocks || []);
+        const frameText = normalizeSupplierText([candidate.text, ...(candidate.inputValues || [])].join(' '));
+        const hasRoute = frameText.includes(normalizeSupplierText(query.origin)) &&
+          frameText.includes(normalizeSupplierText(query.destination));
+        diagnostics.push({ url: candidate.url, hasRoute, blockCount: blocks.length,
+          text: candidate.text.slice(0, 500) });
+        if (blocks.length && (hasRoute || formRouteVerified)) {
+          visible = candidate;
+          pricedFlightBlocks = blocks;
+          break;
+        }
+      }
+      if (visible) break;
     }
     if (visible) break;
-    await page.waitForTimeout(800);
+    await page.waitForTimeout(1000);
   }
 
   if (!visible || pricedFlightBlocks.length === 0) {
