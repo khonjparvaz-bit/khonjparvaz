@@ -932,9 +932,32 @@ async function searchAlibabaFlights(query) {
       let selectedLabel = '';
       if (ranked.length && (ranked.length === 1 || ranked[0].score > ranked[1].score ||
           normalizeSupplierText(ranked[0].label) === normalizeSupplierText(ranked[1].label))) {
-        await ranked[0].option.click({ timeout: 5000 });
-        selectedLabel = normalizeSupplierText(ranked[0].label);
-        await page.waitForTimeout(350);
+        // Autocomplete suggestions can be replaced during Playwright's
+        // stability check. Re-find the exact visible label and click it in one
+        // synchronous DOM task so a stale locator cannot be clicked.
+        const expectedLabel = String(ranked[0].label || '').replace(/\\s+/g, ' ').trim();
+        const clicked = await supplierFrame.evaluate(({ selector, expectedLabel }) => {
+          const visible = el => {
+            const rect = el.getBoundingClientRect(), style = getComputedStyle(el);
+            return rect.width > 0 && rect.height > 0 &&
+              style.display !== 'none' && style.visibility !== 'hidden';
+          };
+          const candidates = Array.from(document.querySelectorAll(selector)).filter(visible);
+          const target = candidates.find(el =>
+            String(el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim() === expectedLabel);
+          if (!target) return false;
+          target.scrollIntoView({ block: 'nearest' });
+          target.click();
+          return true;
+        }, { selector: suggestionsSelector, expectedLabel }).catch(() => false);
+        if (!clicked) {
+          // A disappearing suggestion is not safe to guess; let the bounded
+          // retry below refresh the form and suggestion list.
+          selectedLabel = '';
+        } else {
+          selectedLabel = normalizeSupplierText(ranked[0].label);
+          await page.waitForTimeout(350);
+        }
       } else {
         // Keyboard selection is a fallback only when the supplier exposes
         // one clear active option; never accept an arbitrary first result.
