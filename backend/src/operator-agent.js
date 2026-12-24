@@ -1039,8 +1039,8 @@ async function searchAlibabaFlights(query) {
     throw new Error('پیش از جست‌وجو، فیلدهای مبدأ و مقصد قابل تأیید نیستند؛ جست‌وجو اجرا نشد.');
   }
   const routeValue = async field => normalizeSupplierText(await locatorFor(field).inputValue().catch(() => ''));
-  const originValue = await routeValue(routeFields.origin);
-  const destinationValue = await routeValue(routeFields.destination);
+  let originValue = await routeValue(routeFields.origin);
+  let destinationValue = await routeValue(routeFields.destination);
   const cityMatches = (actual, requested) => cityMatchScore(actual, requested) >= 90;
   let originMatches = cityMatches(originValue, query.origin);
   let destinationMatches = cityMatches(destinationValue, query.destination);
