@@ -1082,21 +1082,92 @@ async function searchAlibabaFlights(query) {
     throw new Error('مبدأ یا مقصد انتخاب‌شده در فرم تأمین‌کننده با درخواست شما تطبیق ندارد؛ جست‌وجو اجرا نشد. جزئیات تشخیصی: ' + JSON.stringify(routeDiagnostics).slice(0, 1800));
   }
 
-  // The selected flight form may live inside an Alibaba iframe. Search and
-  // result extraction must use the supplier frame, not the top-level dashboard.
-  const searchButtons = supplierFrame.locator('button:visible,input[type="submit"]:visible,[role="button"]:visible');
-  let clicked = false;
-  for (let i = 0; i < await searchButtons.count(); i++) {
-    const button = searchButtons.nth(i);
-    const label = await button.evaluate(el => [el.innerText, el.value, el.getAttribute('aria-label'), el.title].filter(Boolean).join(' ')).catch(() => '');
-    if (/(جست.?وجو|جستجو|search)/i.test(label) && !isTransactionAction(label)) {
-      await button.click({ timeout: 8000 });
-      clicked = true;
-      break;
+  // Find the smallest shared form container for the two verified route inputs.
+  // Never fall back to a page-wide search button when the form is ambiguous.
+  const submitDiagnostics = await supplierFrame.evaluate(({ originIndex, destinationIndex }) => {
+    const visible = el => {
+      const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+      return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden';
+    };
+    const inputs = Array.from(document.querySelectorAll('input,select,textarea'));
+    const origin = inputs[originIndex], destination = inputs[destinationIndex];
+    if (!origin || !destination || origin === destination || !visible(origin) || !visible(destination)) {
+      return { clicked:false, reason:'verified-route-inputs-not-found', originIndex, destinationIndex };
     }
-  }
-  if (!clicked) throw new Error('فرم پرواز باز شد اما دکمه جست‌وجو در همان بخش تأمین‌کننده پیدا نشد؛ هیچ نتیجه‌ای ساخته نشد.');
+    const searchPattern = /(جست.?وجو|جستجو|search)/i;
+    const transactionPattern = /(رزرو|خرید|پرداخت|صدور|کنسل|لغو|استرداد|book|reserve|purchase|pay|payment|checkout|issue|cancel|refund|ticket)/i;
+    const matches = el => {
+      const label = [el.innerText, el.textContent, el.value, el.getAttribute('aria-label'),
+        el.getAttribute('title')].filter(Boolean).join(' ').replace(/\s+/g,' ').trim();
+      return { label, safe:searchPattern.test(label) && !transactionPattern.test(label),
+        tag:el.tagName.toLowerCase(), type:el.getAttribute('type') || '',
+        id:el.id || '', name:el.getAttribute('name') || '' };
+    };
+    let container = origin.parentElement;
+    let selected = null;
+    let depth = 0;
+    while (container && container !== document.body && container !== document.documentElement && depth < 12) {
+      if (container.contains(destination)) {
+        const controls = Array.from(container.querySelectorAll('button,input[type="submit"],[role="button"]'))
+          .filter(visible).map(el => ({ el, ...matches(el) })).filter(item => item.safe);
+        const textLength = String(container.innerText || '').length;
+        if (controls.length === 1 && textLength <= 30000) {
+          selected = { container, control:controls[0], textLength };
+          break;
+        }
+      }
+      container = container.parentElement;
+      depth++;
+    }
+    if (!selected) {
+      return { clicked:false, reason:'no-unique-search-control-in-smallest-shared-form-container',
+        origin:{tag:origin.tagName.toLowerCase(),name:origin.name || '',id:origin.id || ''},
+        destination:{tag:destination.tagName.toLowerCase(),name:destination.name || '',id:destination.id || ''},
+        checkedAncestors:depth };
+    }
+    const form = selected.container.closest('form');
+    const before = {
+      containerTag:selected.container.tagName.toLowerCase(),
+      containerId:selected.container.id || '',
+      containerClass:typeof selected.container.className === 'string' ? selected.container.className.slice(0,160) : '',
+      containerTextLength:selected.textLength,
+      formPresent:Boolean(form),
+      formAction:form ? (form.getAttribute('action') || '') : '',
+      originName:origin.name || '', destinationName:destination.name || '',
+      control:{label:selected.control.label,tag:selected.control.tag,type:selected.control.type,
+        id:selected.control.id,name:selected.control.name}
+    };
+    selected.control.el.scrollIntoView({block:'center',inline:'nearest'});
+    selected.control.el.click();
+    return { clicked:true, before, url:location.href };
+  }, { originIndex:routeFields.origin.domIndex, destinationIndex:routeFields.destination.domIndex })
+    .catch(error => ({ clicked:false, reason:'form-submit-inspection-failed', error:String(error).slice(0,300) }));
 
+  if (!submitDiagnostics.clicked) {
+    throw new Error('دکمه جست‌وجو در فرم دقیقِ مبدأ و مقصد پیدا نشد یا مبهم بود؛ برای جلوگیری از کلیک اشتباه متوقف شد. جزئیات: ' +
+      JSON.stringify(submitDiagnostics).slice(0,2200));
+  }
+
+  // Capture what the supplier did after the click: URL, visible page state,
+  // and any validation/error text. This is diagnostic only; it is not proof
+  // of flight availability and never fabricates a result.
+  await page.waitForTimeout(1200);
+  assertSupplierOrigin(session);
+  const postSubmitDiagnostics = await supplierFrame.evaluate(() => {
+    const clean = value => String(value || '').replace(/\s+/g,' ').trim();
+    const visible = el => {
+      const r=el.getBoundingClientRect(), s=getComputedStyle(el);
+      return r.width>0 && r.height>0 && s.display!=='none' && s.visibility!=='hidden';
+    };
+    const body = clean(document.body?.innerText).slice(0,5000);
+    const buttons = Array.from(document.querySelectorAll('button,input[type="submit"],[role="button"]'))
+      .filter(visible).map(el => clean([el.innerText,el.textContent,el.value,el.getAttribute('aria-label')].filter(Boolean).join(' ')))
+      .filter(Boolean).slice(0,25);
+    const alerts = Array.from(document.querySelectorAll('[role="alert"],[aria-live],.error,.el-form-item__error,.ant-form-item-explain-error'))
+      .filter(visible).map(el => clean(el.innerText || el.textContent)).filter(Boolean).slice(0,15);
+    return { url:location.href, title:document.title, body, buttons, alerts,
+      visibleInputCount:Array.from(document.querySelectorAll('input,select,textarea')).filter(visible).length };
+  }).catch(error => ({ error:String(error).slice(0,300) }));
   assertSupplierOrigin(session);
   const readVisibleResults = frame => frame.evaluate(() => {
     const clean = value => String(value || '').replace(/\s+/g, ' ').trim();
