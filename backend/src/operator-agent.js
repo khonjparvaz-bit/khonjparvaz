@@ -434,6 +434,45 @@ const DESTINATION_CUES = /مقصد|به شهر|شهر مقصد|شهر ورود|d
 const NON_CITY_CUES = /تاریخ|رفت|برگشت|مسافر|بزرگسال|کودک|نوزاد|تلفن|موبایل|ایمیل|نام|نام خانوادگی|کد ملی|date|return|passenger|adult|child|infant|phone|mobile|email|passenger.?name|first.?name|last.?name|passport/i;
 
 function cityAliasValues(value) {
+  const normalized = normalizeSupplierText(value);
+  const aliases = CITY_ALIASES[normalized] || [];
+  const reverse = Object.entries(CITY_ALIASES).find(([, values]) => values.some(alias =>
+    normalizeSupplierText(alias) === normalized))?.[0];
+  return [normalized, ...aliases.map(normalizeSupplierText), ...(reverse ? [reverse] : [])].filter(Boolean);
+}
+
+// Supplier suggestions often append a country or an airport code. Compare the
+// city portion only, while explicitly refusing airport-only choices when the
+// request is for a city.
+function cityCandidateInfo(value) {
+  const normalized = normalizeSupplierText(value)
+    .replace(/\\s*\\((?:[a-z]{3}|[a-z0-9-]{4,})\\)\\s*$/i, '')
+    .replace(/\\s+(?:\\[[^\\]]+\\])\\s*$/g, '')
+    .trim();
+  const airport = /\\b(?:airport|international airport|airfield)\\b|فرودگاه/i.test(normalized);
+  const core = normalized
+    .replace(/\\s+(?:airport|international airport|airfield)\\b/gi, '')
+    .replace(/\\s*[-–—,،|]\\s*[^,،|–—-]+$/u, '')
+    .replace(/\\s+/g, ' ').trim();
+  return { normalized, core, airport };
+}
+
+function cityMatchScore(candidate, requested) {
+  const wanted = normalizeSupplierText(requested);
+  if (!wanted) return 0;
+  const info = cityCandidateInfo(candidate);
+  if (!info.core) return 0;
+  const candidateForms = cityAliasValues(info.core);
+  const requestedForms = cityAliasValues(wanted);
+  const exact = candidateForms.some(a => requestedForms.some(b => a === b));
+  if (exact) return info.airport ? 55 : 100;
+
+  // Allow a city followed by country metadata, but never fuzzy-prefix or
+  // substring matches (e.g. "York" must not select "New York").
+  const tokens = info.core.split(/[^\\p{L}\\p{N}]+/u).filter(Boolean);
+  const requestedTokens = requestedForms.flatMap(a => a.split(/[^\\p{L}\\p{N}]+/u)).filter(Boolean);
+  const boundaryMatch = requestedForms.some(form => {
+    const escaped = form.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\function cityAliasValues(value) {
   const normalized = normalizeSupplierText(value).replace(/[()،,].*$/, '').trim();
   const aliases = CITY_ALIASES[normalized] || [];
   const reverse = Object.entries(CITY_ALIASES).find(([, values]) => values.some(alias =>
@@ -454,7 +493,12 @@ function cityMatchScore(candidate, requested) {
   if (tokens.some(a => requestedForms.includes(a))) return 86;
   return 0;
 }
-
+');
+    return new RegExp('(?:^|[^\\p{L}\\p{N}])' + escaped + '(?:$|[^\\p{L}\\p{N}])', 'u').test(info.core);
+  });
+  if (boundaryMatch && tokens.length <= requestedTokens.length + 1) return info.airport ? 55 : 94;
+  return 0;
+}
 function scoreRouteField(field, role) {
   if (!field?.visible || field.disabled || !['input','select','textarea'].includes(field.tag)) return -Infinity;
   const text = normalizeSupplierText([field.text, field.name, field.id, field.placeholder, field.ariaLabel,
@@ -898,7 +942,7 @@ async function searchAlibabaFlights(query) {
         const option = suggestions.nth(i);
         const label = await option.innerText().catch(() => '');
         const score = cityMatchScore(label, city);
-        if (score >= 86 && label.length < 180) ranked.push({ option, label, score, index: i });
+        if (score >= 90 && label.length < 180) ranked.push({ option, label, score, index: i });
       }
       ranked.sort((a,b) => b.score-a.score || a.label.length-b.label.length);
       let selectedLabel = '';
@@ -913,20 +957,20 @@ async function searchAlibabaFlights(query) {
         const activeOptions = supplierFrame.locator('[role="option"][aria-selected="true"]:visible');
         if (await activeOptions.count().catch(() => 0) === 1) {
           const label = await activeOptions.first().innerText().catch(() => '');
-          if (cityMatchScore(label, city) >= 86) {
+          if (cityMatchScore(label, city) >= 90) {
             await activeOptions.first().click({ timeout: 5000 });
             selectedLabel = normalizeSupplierText(label);
           }
         }
       }
       let selectedValue = normalizeSupplierText(await locatorFor(currentField).inputValue().catch(() => ''));
-      if (cityMatchScore(selectedValue, city) < 86 && !selectedValue.includes(normalizeSupplierText(city))) {
+      if (cityMatchScore(selectedValue, city) < 90) {
         await locatorFor(currentField).press('ArrowDown', { timeout: 2500 }).catch(() => {});
         await locatorFor(currentField).press('Enter', { timeout: 2500 }).catch(() => {});
         await page.waitForTimeout(350);
         selectedValue = normalizeSupplierText(await locatorFor(currentField).inputValue().catch(() => ''));
       }
-      if (cityMatchScore(selectedValue, city) >= 86 || selectedValue.includes(normalizeSupplierText(city))) return;
+      if (cityMatchScore(selectedValue, city) >= 90) return;
       const visibleOptions = [];
       for (let i = 0; i < Math.min(count, 10); i++) {
         visibleOptions.push(normalizeSupplierText(await suggestions.nth(i).innerText().catch(() => '')));
@@ -990,8 +1034,7 @@ async function searchAlibabaFlights(query) {
   const routeValue = async field => normalizeSupplierText(await locatorFor(field).inputValue().catch(() => ''));
   const originValue = await routeValue(routeFields.origin);
   const destinationValue = await routeValue(routeFields.destination);
-  const cityMatches = (actual, requested) => cityMatchScore(actual, requested) >= 86 ||
-    normalizeSupplierText(actual).includes(normalizeSupplierText(requested));
+  const cityMatches = (actual, requested) => cityMatchScore(actual, requested) >= 90;
   let originMatches = cityMatches(originValue, query.origin);
   let destinationMatches = cityMatches(destinationValue, query.destination);
   let formRouteVerified = originMatches && destinationMatches;
