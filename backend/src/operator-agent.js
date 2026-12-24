@@ -431,7 +431,7 @@ const CITY_ALIASES = Object.freeze({
 });
 const ORIGIN_CUES = /مبدأ|مبدا|از شهر|شهر حرکت|شهر مبدأ|شهر مبدا|origin|from|departure.?city|departing|source/i;
 const DESTINATION_CUES = /مقصد|به شهر|شهر مقصد|شهر ورود|destination|to.?city|arrival.?city|going to/i;
-const NON_CITY_CUES = /تاریخ|رفت|برگشت|مسافر|بزرگسال|کودک|نوزاد|تلفن|موبایل|ایمیل|نام|نام خانوادگی|کد ملی|date|return|passenger|adult|child|infant|phone|mobile|email|name|passport/i;
+const NON_CITY_CUES = /تاریخ|رفت|برگشت|مسافر|بزرگسال|کودک|نوزاد|تلفن|موبایل|ایمیل|نام|نام خانوادگی|کد ملی|date|return|passenger|adult|child|infant|phone|mobile|email|passenger.?name|first.?name|last.?name|passport/i;
 
 function cityAliasValues(value) {
   const normalized = normalizeSupplierText(value).replace(/[()،,].*$/, '').trim();
