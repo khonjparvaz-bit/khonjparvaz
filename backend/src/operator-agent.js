@@ -451,6 +451,7 @@ function cityCandidateInfo(value) {
     .trim();
   const airport = /\b(?:airport|international airport|airfield)\b|فرودگاه/i.test(normalized);
   const core = normalized
+    .replace(/\s*\([^)]*\)\s*$/g, '')
     .replace(/\s+(?:airport|international airport|airfield)\b/gi, '')
     .replace(/\s*[-–—,،|]\s*[^,،|–—-]+$/u, '')
     .replace(/\s+/g, ' ').trim();
