@@ -44,7 +44,34 @@
     .operator-output{margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
     .operator-output pre{white-space:pre-wrap;max-height:240px;overflow:auto;background:#f2f5f8;padding:12px;border-radius:8px;font-size:12px;line-height:1.8}
     .flight-result-list{display:grid;gap:10px;margin-top:12px}.flight-result-card{background:#fff;border:1px solid #dce6ef;border-radius:12px;padding:14px;box-shadow:0 3px 12px #17324d0a}.flight-result-card h3{font-size:14px;margin:0 0 9px}.flight-result-meta{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:9px}.flight-result-meta span{background:#eaf4f6;color:#145b63;border-radius:20px;padding:5px 9px;font-size:12px}.flight-result-card p{font-size:12px;line-height:1.9;margin:0;color:#425466;white-space:pre-wrap}
-    .operator-output img{max-width:100%;border:1px solid #dce4ec;border-radius:8px}#op-shot{cursor:crosshair;touch-action:manipulation}#op-shot[hidden]{display:none}
+    .operator-output img{max-width:100%;border:1px solid #dce4ec;border-radius:8px}
+    .admin-brand{display:flex;align-items:center;gap:14px}.admin-brand-logo{width:62px;height:62px;object-fit:contain;background:#fff;border-radius:14px;padding:5px;box-shadow:0 5px 18px #0002}
+    .alibaba-results-shell{margin-top:18px;background:linear-gradient(180deg,#f7fbff,#fff);border:1px solid #d8e5f0;border-radius:18px;padding:18px;box-shadow:0 8px 26px #17324d0d}
+    .alibaba-results-heading{display:flex;align-items:center;gap:13px;padding-bottom:14px;border-bottom:1px solid #e6edf4}
+    .alibaba-results-heading img{width:54px;height:54px;object-fit:contain;background:#fff;border:1px solid #e3eaf1;border-radius:13px;padding:5px}
+    .alibaba-results-heading strong{display:block;font-size:17px;color:#102a43}.alibaba-results-heading small{display:block;color:#718096;font-size:12px;margin-top:4px}
+    .flight-result-list{display:grid;grid-template-columns:1fr;gap:14px;margin-top:16px}
+    .flight-result-card{position:relative;background:#fff;border:1px solid #d9e4ee;border-radius:16px;padding:18px;box-shadow:0 5px 18px #17324d0d;overflow:hidden}
+    .flight-result-card:before{content:"";position:absolute;inset:0 0 auto;height:4px;background:linear-gradient(90deg,#087e8b,#36b9ed)}
+    .flight-result-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+    .flight-result-brand{display:flex;align-items:center;gap:9px;color:#102a43;font-weight:800}.flight-result-brand img{width:34px;height:34px;object-fit:contain;background:#fff;border:1px solid #e6edf3;border-radius:9px;padding:3px}
+    .flight-result-number{font-size:11px;color:#62748a;background:#f1f5f9;border-radius:20px;padding:5px 10px}
+    .flight-route-line{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:15px 12px;background:#f7fafc;border:1px solid #edf2f7;border-radius:13px}
+    .flight-time-block{text-align:center}.flight-time-block strong{display:block;font-size:25px;line-height:1.4;color:#102a43;direction:ltr}.flight-time-block small{display:block;color:#718096;font-size:11px;margin-top:4px}
+    .flight-route-arrow{color:#087e8b;font-size:22px;font-weight:800}
+    .flight-result-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}
+    .flight-result-meta span{background:#eaf4f6;color:#145b63;border:1px solid #d8ecee;border-radius:20px;padding:6px 11px;font-size:12px}
+    .flight-result-price{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding:12px 14px;background:#f4f8fc;border-radius:12px}
+    .flight-result-price small{color:#718096;font-size:12px}.flight-result-price strong{color:#087e8b;font-size:19px}
+    .flight-result-card details{margin-top:12px;border-top:1px solid #edf1f5;padding-top:10px}
+    .flight-result-card summary{cursor:pointer;color:#52677d;font-size:12px;font-weight:700}
+    .flight-result-card details p{margin:9px 0 0;color:#425466;font-size:12px;line-height:2;white-space:pre-wrap;overflow-wrap:anywhere}
+    .flight-result-empty{padding:22px;text-align:center;color:#718096;background:#fff;border:1px dashed #cbd8e4;border-radius:13px;line-height:2}
+    .alibaba-search-status{margin-top:14px;background:#f2f6fa;border:1px solid #e1e9f0;border-radius:12px;padding:12px}
+    .alibaba-search-status b{display:block;color:#425466;font-size:12px;margin-bottom:7px}
+    .alibaba-search-status pre{max-height:180px;margin:0;white-space:pre-wrap;overflow:auto;font-size:11px;line-height:1.8;color:#52677d}
+    @media(min-width:980px){.flight-result-card{padding:22px}.flight-result-card .flight-time-block strong{font-size:30px}}
+    @media(max-width:600px){.admin-brand-logo{width:50px;height:50px}.alibaba-results-shell{padding:12px}.flight-result-card{padding:15px}.flight-route-line{gap:6px;padding:12px 6px}.flight-time-block strong{font-size:21px}.flight-result-price{align-items:flex-start;flex-direction:column}.alibaba-results-heading strong{font-size:15px}}#op-shot{cursor:crosshair;touch-action:manipulation}#op-shot[hidden]{display:none}
     .operator small{display:block;color:#718096;line-height:1.8;margin-top:8px}
     @media(max-width:700px){.operator-grid,.operator-output{grid-template-columns:1fr}}
     footer{text-align:center;color:#8795a5;font-size:11px;padding:28px}
@@ -60,7 +87,7 @@
 </head>
 <body>
   <header class="top">
-    <div><div class="brand">خنج پرواز | پنل مدیریت</div><div class="sub">مدیریت فروش و خدمات آژانس هواپیمایی</div></div>
+    <div class="admin-brand"><img class="admin-brand-logo" src="/logo.jpeg" alt="لوگوی خنج پرواز"><div><div class="brand">خنج پرواز | پنل مدیریت</div><div class="sub">مدیریت فروش و خدمات آژانس هواپیمایی</div></div></div>
     <div class="auth-tools"><span class="auth-state" id="auth-state" role="status">بررسی نشست…</span><button class="logout" id="logout" type="button" hidden>خروج از حساب</button><span class="tag">نسخه در حال توسعه</span></div>
   </header>
   <main>
@@ -108,7 +135,7 @@
           <datalist id="ali-airports">\n            <option value="تهران"></option>\n            <option value="تهران - فرودگاه مهرآباد (THR)"></option>\n            <option value="تهران - فرودگاه امام خمینی (IKA)"></option>\n            <option value="تبریز"></option>\n            <option value="تبریز - فرودگاه شهید مدنی (TBZ)"></option>\n            <option value="تربت حیدریه"></option>\n            <option value="شیراز"></option>\n            <option value="شیراز - فرودگاه شهید دستغیب (SYZ)"></option>\n            <option value="شهرکرد"></option>\n            <option value="شهرکرد - فرودگاه (CQD)"></option>\n            <option value="مشهد"></option>\n            <option value="مشهد - فرودگاه شهید هاشمی‌نژاد (MHD)"></option>\n            <option value="اصفهان"></option>\n            <option value="اصفهان - فرودگاه شهید بهشتی (IFN)"></option>\n            <option value="اهواز"></option>\n            <option value="اهواز - فرودگاه بین‌المللی (AWZ)"></option>\n            <option value="ارومیه"></option>\n            <option value="ارومیه - فرودگاه (OMH)"></option>\n            <option value="اردبیل"></option>\n            <option value="اردبیل - فرودگاه (ADU)"></option>\n            <option value="بندرعباس"></option>\n            <option value="بندرعباس - فرودگاه (BND)"></option>\n            <option value="بوشهر"></option>\n            <option value="بوشهر - فرودگاه (BUZ)"></option>\n            <option value="رشت"></option>\n            <option value="رشت - فرودگاه سردار جنگل (RAS)"></option>\n            <option value="یزد"></option>\n            <option value="یزد - فرودگاه شهید صدوقی (AZD)"></option>\n            <option value="کرمان"></option>\n            <option value="کرمان - فرودگاه (KER)"></option>\n            <option value="کرمانشاه"></option>\n            <option value="کرمانشاه - فرودگاه (KSH)"></option>\n            <option value="زاهدان"></option>\n            <option value="زاهدان - فرودگاه (ZAH)"></option>\n            <option value="سنندج"></option>\n            <option value="سنندج - فرودگاه (SDG)"></option>\n            <option value="کیش"></option>\n            <option value="کیش - فرودگاه (KIH)"></option>\n            <option value="قشم"></option>\n            <option value="قشم - فرودگاه دیرستان (GSM)"></option>\n            <option value="گرگان"></option>\n            <option value="گرگان - فرودگاه (GBT)"></option>\n            <option value="همدان"></option>\n            <option value="همدان - فرودگاه (HDM)"></option>\n            <option value="خرم‌آباد"></option>\n            <option value="خرم‌آباد - فرودگاه (KHD)"></option>\n            <option value="آبادان"></option>\n            <option value="آبادان - فرودگاه (ABD)"></option>\n            <option value="بیرجند"></option>\n            <option value="بیرجند - فرودگاه (XBJ)"></option>\n            <option value="ایلام"></option>\n            <option value="ایلام - فرودگاه (IIL)"></option>\n            <option value="ساری"></option>\n            <option value="ساری - فرودگاه دشت‌ناز (SRY)"></option>\n            <option value="دبی"></option>\n            <option value="استانبول"></option>\n            <option value="دوحه"></option>\n            <option value="نجف"></option>\n            <option value="باکو"></option>\n            <option value="ایروان"></option>\n            <option value="تفلیس"></option>\n            <option value="مسقط"></option>\n            <option value="دهلی"></option>\n            <option value="پکن"></option>\n          </datalist>
           <small class="muted">مبدأ و مقصد خالی هستند؛ با تایپ نام شهر یا فرودگاه، پیشنهادهای مرتبط نمایش داده می‌شوند. برای شهرهای دیگر نیز نام را وارد کنید؛ پیشنهادهای خود علی‌بابا هنگام جست‌وجو بررسی می‌شوند.</small>
           <button id="ali-search" type="button">جست‌وجوی پرواز در علی‌بابا</button>
-          <div class="operator-output"><div><b>پروازهای پیدا‌شده از علی‌بابا</b><div id="ali-results" class="flight-result-list">هنوز جست‌وجویی انجام نشده است.</div></div><div><b>وضعیت جست‌وجو</b><pre id="ali-status">منتظر جست‌وجو…</pre></div></div>
+          <section class="alibaba-results-shell" aria-live="polite"><div class="alibaba-results-heading"><img src="/logo.jpeg" alt="خنج پرواز"><div><strong>نتایج پروازهای علی‌بابا</strong><small>نمایش بزرگ و خوانا برای بررسی اپراتور · اطلاعات منبع اصلی حفظ می‌شود</small></div></div><div id="ali-results" class="flight-result-list"><div class="flight-result-empty">هنوز جست‌وجویی انجام نشده است. پس از اتصال علی‌بابا، جست‌وجو را اجرا کنید.</div></div><div class="alibaba-search-status"><b>وضعیت و منبع جست‌وجو</b><pre id="ali-status">منتظر جست‌وجو…</pre></div></section>
         </section>
         <section class="operator" id="operator-panel">
           <h2>اپراتور مرورگری تأمین‌کنندگان</h2>
@@ -131,7 +158,7 @@
           </div>
           <button id="op-do" class="secondary" type="button" disabled>اجرای اقدام دستی</button>
           <button id="op-dismiss-notice" class="secondary" type="button" disabled>فعال‌کردن کلیک مستقیم روی تصویر</button>
-          <small>اقدام دستی فقط روی صفحه فعلی دامنه تأمین‌کننده انجام می‌شود. هیچ CAPTCHA یا سازوکار امنیتی دور زده نمی‌شود. فعلاً جست‌وجوی خودکار پرواز و استخراج قیمت هر سایت هنوز تکمیل نشده است.</small>
+          <small>اقدام دستی فقط روی صفحه فعلی دامنه تأمین‌کننده انجام می‌شود. هیچ CAPTCHA یا سازوکار امنیتی دور زده نمی‌شود. جست‌وجوی این بخش فقط برای علی‌بابا فعال است و اطلاعات قابل مشاهده صفحه را نمایش می‌دهد؛ قیمت و ظرفیت پیش از هر فروش باید دوباره در تأمین‌کننده تأیید شوند. خرید و صدور بلیت از این بخش انجام نمی‌شود.</small>
           <div class="operator-output"><div><b>تصویر صفحه تأمین‌کننده</b><div><img id="op-shot" alt="تصویر مرورگر تأمین‌کننده" hidden></div></div><div><b>متن و فیلدهای قابل مشاهده</b><pre id="op-details">هنوز تصویری دریافت نشده است.</pre></div></div>
         </section>
       </section>
@@ -647,20 +674,62 @@
     });
     function renderAlibabaCards(container, blocks) {
       container.replaceChildren();
-      if (!Array.isArray(blocks) || !blocks.length) { container.textContent='پرواز قابل‌نمایشی دریافت نشد.'; return; }
+      if (!Array.isArray(blocks) || !blocks.length) {
+        const empty=document.createElement('div');empty.className='flight-result-empty';
+        empty.textContent='علی‌بابا نتیجه قابل‌نمایشی برنگرداند. وضعیت اتصال و پیام خطا را بررسی کنید.';
+        container.appendChild(empty);return;
+      }
       const timeRe=/[0-9۰-۹٠-٩]{1,2}:[0-9۰-۹٠-٩]{2}/g;
       const priceRe=/([0-9۰-۹٠-٩,٬،]{5,})\\s*(تومان|ریال|rial|irr)/gi;
+      const origin=document.getElementById('ali-origin').value.trim();
+      const destination=document.getElementById('ali-destination').value.trim();
+      const dateLabel=document.getElementById('ali-date-display').value.trim();
+      const count=document.createElement('div');
+      count.className='muted';
+      count.textContent=blocks.length+' گزینه قابل بررسی از صفحه علی‌بابا دریافت شد.';
+      container.appendChild(count);
       blocks.forEach((raw,index)=>{
         const clean=String(raw||'').replace(/\\\\n/g,' ').replace(/\\s+/g,' ').trim();
         const card=document.createElement('article');card.className='flight-result-card';
-        const title=document.createElement('h3');title.textContent='گزینه '+(index+1)+' · '+(clean.split(timeRe)[0].trim().slice(0,90)||'پرواز تأمین‌کننده');card.appendChild(title);
-        const meta=document.createElement('div');meta.className='flight-result-meta';
+        const top=document.createElement('div');top.className='flight-result-top';
+        const brand=document.createElement('div');brand.className='flight-result-brand';
+        const logo=document.createElement('img');logo.src='/logo.jpeg';logo.alt='خنج پرواز';
+        const brandText=document.createElement('span');brandText.textContent='خنج پرواز · نتیجه علی‌بابا';
+        brand.append(logo,brandText);
+        const number=document.createElement('span');number.className='flight-result-number';number.textContent='گزینه '+(index+1);
+        top.append(brand,number);card.appendChild(top);
+
         const times=[...new Set(clean.match(timeRe)||[])];
-        if(times.length){const el=document.createElement('span');el.textContent='ساعت‌ها: '+times.join(' ← ');meta.appendChild(el);}
-        const prices=[...clean.matchAll(priceRe)].map(m=>m[1]+' '+m[2]);
-        if(prices.length){const el=document.createElement('span');el.textContent='مبالغ درج‌شده: '+[...new Set(prices)].join(' | ');meta.appendChild(el);}
+        const route=document.createElement('div');route.className='flight-route-line';
+        const departure=document.createElement('div');departure.className='flight-time-block';
+        const departureTime=document.createElement('strong');departureTime.textContent=times[0]||'—';
+        const departureLabel=document.createElement('small');departureLabel.textContent=origin||'مبدأ';
+        departure.append(departureTime,departureLabel);
+        const arrow=document.createElement('div');arrow.className='flight-route-arrow';arrow.textContent='←';
+        const arrival=document.createElement('div');arrival.className='flight-time-block';
+        const arrivalTime=document.createElement('strong');arrivalTime.textContent=times[1]||'—';
+        const arrivalLabel=document.createElement('small');arrivalLabel.textContent=destination||'مقصد';
+        arrival.append(arrivalTime,arrivalLabel);
+        route.append(departure,arrow,arrival);card.appendChild(route);
+
+        const meta=document.createElement('div');meta.className='flight-result-meta';
+        if(dateLabel){const date=document.createElement('span');date.textContent='تاریخ: '+dateLabel;meta.appendChild(date);}
+        if(times.length>2){const extra=document.createElement('span');extra.textContent='ساعت‌های بیشتر: '+times.slice(2).join(' · ');meta.appendChild(extra);}
+        const airlineMatch=clean.match(/(?:ایران\\s*ایر|ماهان|آسمان|قشم\\s*ایر|زاگرس|کاسپین|کیش\\s*ایر|وارش|تابان|معراج|پویا|فلای\\s*پرشیا|آساجت|رایمون|[A-Z]{2}\\s?\\d{2,})/i);
+        if(airlineMatch){const airline=document.createElement('span');airline.textContent='شرکت/شماره: '+airlineMatch[0];meta.appendChild(airline);}
         if(meta.childNodes.length)card.appendChild(meta);
-        const details=document.createElement('p');details.textContent=clean;card.appendChild(details);container.appendChild(card);
+
+        const prices=[...clean.matchAll(priceRe)].map(m=>m[1]+' '+m[2]);
+        const priceBox=document.createElement('div');priceBox.className='flight-result-price';
+        const priceCaption=document.createElement('small');priceCaption.textContent='مبلغ درج‌شده در صفحه تأمین‌کننده (هنوز قیمت فروش نیست)';
+        const priceValue=document.createElement('strong');priceValue.textContent=prices.length?[...new Set(prices)].join(' | '):'مبلغ نیازمند بررسی دستی';
+        priceBox.append(priceCaption,priceValue);card.appendChild(priceBox);
+
+        const details=document.createElement('details');
+        const summary=document.createElement('summary');summary.textContent='مشاهده متن کامل و جزئیات خام علی‌بابا';
+        const rawText=document.createElement('p');rawText.textContent=clean;
+        details.append(summary,rawText);card.appendChild(details);
+        container.appendChild(card);
       });
     }
 
