@@ -1153,6 +1153,11 @@ async function searchAlibabaFlights(query) {
   // of flight availability and never fabricates a result.
   await page.waitForTimeout(1200);
   assertSupplierOrigin(session);
+  const submittedFrameUrl = new URL(supplierFrame.url());
+  const approvedHostForFrame = new URL(SUPPLIERS.alibaba.loginUrl).hostname;
+  if (submittedFrameUrl.protocol !== 'https:' || submittedFrameUrl.hostname !== approvedHostForFrame) {
+    throw new Error('قاب فرم پس از جست‌وجو به مبدأ تأییدنشده منتقل شد؛ بررسی متوقف شد.');
+  }
   const postSubmitDiagnostics = await supplierFrame.evaluate(() => {
     const clean = value => String(value || '').replace(/\s+/g,' ').trim();
     const visible = el => {
@@ -1209,6 +1214,12 @@ async function searchAlibabaFlights(query) {
         continue;
       }
       for (const frame of candidatePage.frames()) {
+        let frameUrl;
+        try { frameUrl = new URL(frame.url()); } catch { continue; }
+        if (frameUrl.protocol !== 'https:' || frameUrl.hostname !== approvedHost) {
+          diagnostics.push({ url:frameUrl.origin, skipped:'unapproved-frame-origin' });
+          continue;
+        }
         const candidate = await readVisibleResults(frame).catch(() => null);
         if (!candidate) continue;
         const blocks = extractPricedFlightBlocks(candidate.blocks || []);
