@@ -441,6 +441,15 @@ function cityAliasValues(value) {
   return [normalized, ...aliases.map(normalizeSupplierText), ...(reverse ? [reverse] : [])].filter(Boolean);
 }
 
+// The caller must pass text extracted outside the search form. Never pass input
+// values here: they describe the request, not the supplier's visible results.
+function visibleResultsMatchRoute(resultText, origin, destination) {
+  const visibleText = normalizeSupplierText(resultText || '');
+  const originInResults = cityAliasValues(origin).some(city => city && visibleText.includes(city));
+  const destinationInResults = cityAliasValues(destination).some(city => city && visibleText.includes(city));
+  return { originInResults, destinationInResults, hasRoute: originInResults && destinationInResults };
+}
+
 // Supplier suggestions often append a country or an airport code. Compare the
 // city portion only, while explicitly refusing airport-only choices when the
 // request is for a city.
@@ -1232,11 +1241,8 @@ async function searchAlibabaFlights(query) {
         // are deliberately not returned by readVisibleResults and are never
         // mixed into this evidence.
         const frameText = normalizeSupplierText(candidate.routeText || '');
-        const originForms = cityAliasValues(query.origin);
-        const destinationForms = cityAliasValues(query.destination);
-        const originInResults = originForms.some(city => city && frameText.includes(city));
-        const destinationInResults = destinationForms.some(city => city && frameText.includes(city));
-        const hasRoute = originInResults && destinationInResults;
+        const routeEvidence = visibleResultsMatchRoute(frameText, query.origin, query.destination);
+        const { originInResults, destinationInResults, hasRoute } = routeEvidence;
         diagnostics.push({ url: candidate.url, hasRoute, originInResults, destinationInResults,
           blockCount: blocks.length, text: candidate.text.slice(0, 500) });
         if (blocks.length && hasRoute) {
@@ -1264,6 +1270,6 @@ async function searchAlibabaFlights(query) {
     url: new URL(visible.url).origin + new URL(visible.url).pathname };
 }
 
-module.exports = { searchAlibabaFlights, SUPPLIERS, hasHumanVerificationText, isTransactionAction, isSafeClickLabel, normalizeSupplierText, extractPricedFlightBlocks, cityMatchScore, detectRouteFields, scoreRouteField,
+module.exports = { searchAlibabaFlights, SUPPLIERS, hasHumanVerificationText, isTransactionAction, isSafeClickLabel, normalizeSupplierText, extractPricedFlightBlocks, cityMatchScore, visibleResultsMatchRoute, detectRouteFields, scoreRouteField,
   startSupplierSession, submitSupplierLogin, getOperatorSession, getActiveOperatorSession, inspectOperatorSession,
   inspectActiveOperatorSession, performOperatorAction, stopOperatorSession, stopActiveOperatorSession };
