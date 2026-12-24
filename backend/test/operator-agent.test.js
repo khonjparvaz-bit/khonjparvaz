@@ -5,7 +5,8 @@ const assert = require('node:assert/strict');
 const {
   SUPPLIERS, hasHumanVerificationText, isTransactionAction, isSafeClickLabel,
   startSupplierSession, submitSupplierLogin, getActiveOperatorSession, inspectActiveOperatorSession,
-  stopActiveOperatorSession, normalizeSupplierText, extractPricedFlightBlocks
+  stopActiveOperatorSession, normalizeSupplierText, extractPricedFlightBlocks,
+  cityMatchScore, detectRouteFields
 } = require('../src/operator-agent');
 
 function makeFakeChromium(options = {}) {
@@ -313,4 +314,50 @@ test('only visible-text blocks with a time, currency price, and flight clue are 
   assert.equal(blocks.length, 2);
   assert.ok(blocks.some(value => /پرواز ایران ایر/.test(value)));
   assert.ok(blocks.some(value => /Flight IR 123/.test(value)));
+});
+
+
+test('adaptive city matching recognizes Persian and English supplier city labels', () => {
+  assert.equal(cityMatchScore('Istanbul, Turkey (IST)', 'استانبول'), 100);
+  assert.equal(cityMatchScore('تهران (فرودگاه مهرآباد)', 'Tehran'), 100);
+  assert.equal(cityMatchScore('Dubai International Airport', 'دبی'), 100);
+  assert.equal(cityMatchScore('Ankara', 'استانبول'), 0);
+});
+
+test('semantic route detection ignores field order and uses independent labels', () => {
+  const fields = [
+    { domIndex: 0, tag: 'input', type: 'text', visible: true, disabled: false,
+      text: 'مقصد شهر مقصد', name: 'arrivalCity', placeholder: 'مقصد' },
+    { domIndex: 1, tag: 'input', type: 'date', visible: true, disabled: false,
+      text: 'تاریخ رفت', name: 'departureDate' },
+    { domIndex: 2, tag: 'input', type: 'text', visible: true, disabled: false,
+      text: 'مبدأ شهر حرکت', name: 'originCity', placeholder: 'از شهر' }
+  ];
+  const result = detectRouteFields(fields);
+  assert.equal(result.origin.domIndex, 2);
+  assert.equal(result.destination.domIndex, 0);
+  assert.equal(result.method, 'semantic-labels');
+});
+
+test('adaptive route detection falls back only to an unambiguous pair of city controls', () => {
+  const fields = [
+    { domIndex: 0, tag: 'input', type: 'text', visible: true, disabled: false, text: '', autocomplete: 'off' },
+    { domIndex: 1, tag: 'input', type: 'text', visible: true, disabled: false, text: '', autocomplete: 'off' },
+    { domIndex: 2, tag: 'input', type: 'date', visible: true, disabled: false, text: 'تاریخ رفت' }
+  ];
+  const result = detectRouteFields(fields);
+  assert.equal(result.origin.domIndex, 0);
+  assert.equal(result.destination.domIndex, 1);
+  assert.equal(result.method, 'two-control-layout-fallback');
+});
+
+test('ambiguous city controls are not guessed', () => {
+  const fields = [
+    { domIndex: 0, tag: 'input', type: 'text', visible: true, disabled: false, text: 'نام مسافر' },
+    { domIndex: 1, tag: 'input', type: 'text', visible: true, disabled: false, text: 'ایمیل' },
+    { domIndex: 2, tag: 'input', type: 'text', visible: true, disabled: false, text: 'تلفن' }
+  ];
+  const result = detectRouteFields(fields);
+  assert.equal(result.origin, null);
+  assert.equal(result.destination, null);
 });
