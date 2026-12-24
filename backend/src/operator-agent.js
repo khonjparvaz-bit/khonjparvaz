@@ -1224,11 +1224,17 @@ async function searchAlibabaFlights(query) {
         if (!candidate) continue;
         const blocks = extractPricedFlightBlocks(candidate.blocks || []);
         const frameText = normalizeSupplierText([candidate.text, ...(candidate.inputValues || [])].join(' '));
-        const hasRoute = frameText.includes(normalizeSupplierText(query.origin)) &&
-          frameText.includes(normalizeSupplierText(query.destination));
-        diagnostics.push({ url: candidate.url, hasRoute, blockCount: blocks.length,
-          text: candidate.text.slice(0, 500) });
-        if (blocks.length && (hasRoute || formRouteVerified)) {
+        // The supplier form being correct is NOT proof that the returned results
+        // belong to that route. Require the visible results page itself to show
+        // both requested cities (including known Persian/English aliases).
+        const originForms = cityAliasValues(query.origin);
+        const destinationForms = cityAliasValues(query.destination);
+        const originInResults = originForms.some(city => city && frameText.includes(city));
+        const destinationInResults = destinationForms.some(city => city && frameText.includes(city));
+        const hasRoute = originInResults && destinationInResults;
+        diagnostics.push({ url: candidate.url, hasRoute, originInResults, destinationInResults,
+          blockCount: blocks.length, text: candidate.text.slice(0, 500) });
+        if (blocks.length && hasRoute) {
           visible = candidate;
           pricedFlightBlocks = blocks;
           break;
