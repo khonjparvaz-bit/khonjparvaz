@@ -1181,12 +1181,17 @@ async function searchAlibabaFlights(query) {
       return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden';
     };
     const body = clean(document.body?.innerText).slice(0, 40000);
-    const inputValues = Array.from(document.querySelectorAll('input,select,textarea'))
-      .filter(isVisible).map(el => clean(el.value)).filter(Boolean);
+    // Route verification must come from visible result/page text, never from
+    // input values: those only prove what was typed into the search form.
+    // Remove form controls and form subtrees before collecting route evidence.
+    const routeEvidenceRoot = document.body?.cloneNode(true);
+    routeEvidenceRoot?.querySelectorAll('form,input,select,textarea,button,[contenteditable="true"]')
+      .forEach(el => el.remove());
+    const routeText = clean(routeEvidenceRoot?.innerText || routeEvidenceRoot?.textContent).slice(0, 40000);
     const candidates = Array.from(document.querySelectorAll('body *')).filter(isVisible)
       .map(el => clean(el.innerText || el.textContent))
       .filter(value => value.length > 25 && value.length < 1800);
-    return { title: document.title, text: body, inputValues, blocks: candidates, url: location.href };
+    return { title: document.title, text: body, routeText, blocks: candidates, url: location.href };
   });
 
   // Results may render in the original tab, a sibling frame, or a popup.
@@ -1223,10 +1228,10 @@ async function searchAlibabaFlights(query) {
         const candidate = await readVisibleResults(frame).catch(() => null);
         if (!candidate) continue;
         const blocks = extractPricedFlightBlocks(candidate.blocks || []);
-        const frameText = normalizeSupplierText([candidate.text, ...(candidate.inputValues || [])].join(' '));
-        // The supplier form being correct is NOT proof that the returned results
-        // belong to that route. Require the visible results page itself to show
-        // both requested cities (including known Persian/English aliases).
+        // Only text outside the search form can verify the route. Input values
+        // are deliberately not returned by readVisibleResults and are never
+        // mixed into this evidence.
+        const frameText = normalizeSupplierText(candidate.routeText || '');
         const originForms = cityAliasValues(query.origin);
         const destinationForms = cityAliasValues(query.destination);
         const originInResults = originForms.some(city => city && frameText.includes(city));
