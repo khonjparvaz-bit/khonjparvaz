@@ -994,7 +994,45 @@ async function searchAlibabaFlights(query) {
     normalizeSupplierText(actual).includes(normalizeSupplierText(requested));
   const originMatches = cityMatches(originValue, query.origin);
   const destinationMatches = cityMatches(destinationValue, query.destination);
-  const formRouteVerified = originMatches && destinationMatches;
+  let formRouteVerified = originMatches && destinationMatches;
+
+  // Some supplier widgets clear one autocomplete value after date/passenger
+  // controls trigger a component refresh. Refill only the route field that
+  // failed final verification, then read the live DOM again before deciding.
+  if (!formRouteVerified) {
+    if (!originMatches) await fillCity(routeFields.origin, query.origin, 'origin');
+    fields = await readFields();
+    routeFields = getRouteFields(fields);
+    if (!routeFields.origin || !routeFields.destination) {
+      throw new Error('پس از اصلاح مسیر، فیلدهای مبدأ و مقصد دوباره قابل شناسایی نبودند؛ جست‌وجو اجرا نشد.');
+    }
+    const refreshedOrigin = normalizeSupplierText(await locatorFor(routeFields.origin).inputValue().catch(() => ''));
+    const refreshedDestination = normalizeSupplierText(await locatorFor(routeFields.destination).inputValue().catch(() => ''));
+    if (cityMatches(refreshedOrigin, query.origin) && !cityMatches(refreshedDestination, query.destination)) {
+      await fillCity(routeFields.destination, query.destination, 'destination');
+    } else if (!cityMatches(refreshedOrigin, query.origin) && cityMatches(refreshedDestination, query.destination)) {
+      await fillCity(routeFields.origin, query.origin, 'origin');
+    } else if (!cityMatches(refreshedOrigin, query.origin) && !cityMatches(refreshedDestination, query.destination)) {
+      await fillCity(routeFields.origin, query.origin, 'origin');
+      fields = await readFields();
+      routeFields = getRouteFields(fields);
+      if (!routeFields.destination) throw new Error('فیلد مقصد پس از اصلاح مبدأ پیدا نشد.');
+      await fillCity(routeFields.destination, query.destination, 'destination');
+    }
+    fields = await readFields();
+    routeFields = getRouteFields(fields);
+    if (!routeFields.origin || !routeFields.destination) {
+      throw new Error('پس از تلاش مجدد، فیلدهای مسیر قابل تأیید نیستند؛ جست‌وجو اجرا نشد.');
+    }
+    originValue = normalizeSupplierText(await locatorFor(routeFields.origin).inputValue().catch(() => ''));
+    destinationValue = normalizeSupplierText(await locatorFor(routeFields.destination).inputValue().catch(() => ''));
+    const finalOriginMatches = cityMatches(originValue, query.origin);
+    const finalDestinationMatches = cityMatches(destinationValue, query.destination);
+    formRouteVerified = finalOriginMatches && finalDestinationMatches;
+    if (formRouteVerified) {
+      // Continue only with the freshly verified live fields.
+    }
+  }
   if (!formRouteVerified) {
     const routeDiagnostics = {
       requested: { origin: String(query.origin || ''), destination: String(query.destination || '') },
