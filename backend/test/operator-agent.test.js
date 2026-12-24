@@ -6,7 +6,7 @@ const {
   SUPPLIERS, hasHumanVerificationText, isTransactionAction, isSafeClickLabel,
   startSupplierSession, submitSupplierLogin, getActiveOperatorSession, inspectActiveOperatorSession,
   stopActiveOperatorSession, normalizeSupplierText, extractPricedFlightBlocks,
-  cityMatchScore, detectRouteFields
+  cityMatchScore, visibleResultsMatchRoute, detectRouteFields
 } = require('../src/operator-agent');
 
 function makeFakeChromium(options = {}) {
@@ -316,6 +316,18 @@ test('only visible-text blocks with a time, currency price, and flight clue are 
   assert.ok(blocks.some(value => /Flight IR 123/.test(value)));
 });
 
+
+test('Alibaba route verification ignores search-form values and requires both cities in visible page text', () => {
+  // The form contains both requested cities, but the supplier page itself
+  // says only that no results were found. Form values must never verify results.
+  assert.deepEqual(visibleResultsMatchRoute('پرواز خارجی مبدا مقصد نتیجه‌ای یافت نشد', 'تهران', 'استانبول'), {
+    originInResults: false, destinationInResults: false, hasRoute: false
+  });
+  assert.deepEqual(visibleResultsMatchRoute('نتایج پرواز تهران به استانبول', 'تهران', 'استانبول'), {
+    originInResults: true, destinationInResults: true, hasRoute: true
+  });
+  assert.equal(visibleResultsMatchRoute('پرواز تهران به اهواز', 'تهران', 'استانبول').hasRoute, false);
+});
 
 test('live supplier city labels match across languages and country suffixes without fuzzy city guesses', () => {
   assert.equal(cityMatchScore('Istanbul, Turkey (IST)', 'استانبول'), 100);
