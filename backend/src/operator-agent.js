@@ -992,8 +992,8 @@ async function searchAlibabaFlights(query) {
   const destinationValue = await routeValue(routeFields.destination);
   const cityMatches = (actual, requested) => cityMatchScore(actual, requested) >= 86 ||
     normalizeSupplierText(actual).includes(normalizeSupplierText(requested));
-  const originMatches = cityMatches(originValue, query.origin);
-  const destinationMatches = cityMatches(destinationValue, query.destination);
+  let originMatches = cityMatches(originValue, query.origin);
+  let destinationMatches = cityMatches(destinationValue, query.destination);
   let formRouteVerified = originMatches && destinationMatches;
 
   // Some supplier widgets clear one autocomplete value after date/passenger
@@ -1026,12 +1026,9 @@ async function searchAlibabaFlights(query) {
     }
     originValue = normalizeSupplierText(await locatorFor(routeFields.origin).inputValue().catch(() => ''));
     destinationValue = normalizeSupplierText(await locatorFor(routeFields.destination).inputValue().catch(() => ''));
-    const finalOriginMatches = cityMatches(originValue, query.origin);
-    const finalDestinationMatches = cityMatches(destinationValue, query.destination);
-    formRouteVerified = finalOriginMatches && finalDestinationMatches;
-    if (formRouteVerified) {
-      // Continue only with the freshly verified live fields.
-    }
+    originMatches = cityMatches(originValue, query.origin);
+    destinationMatches = cityMatches(destinationValue, query.destination);
+    formRouteVerified = originMatches && destinationMatches;
   }
   if (!formRouteVerified) {
     const routeDiagnostics = {
