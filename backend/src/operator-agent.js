@@ -1231,7 +1231,8 @@ async function searchAlibabaFlights(query) {
 
   if (!visible || pricedFlightBlocks.length === 0) {
     throw new Error('جست‌وجوی علی‌بابا ارسال شد، اما در هیچ قاب قابل مشاهده‌ای نتیجه‌ای شامل ساعت پرواز و مبلغ معتبر پیدا نشد؛ داشبورد یا اطلاعات ناقص نمایش داده نشد. جزئیات: ' +
-      JSON.stringify({ routeVerifiedInForm: formRouteVerified, frames: diagnostics }).slice(0, 3500));
+      JSON.stringify({ routeVerifiedInForm: formRouteVerified, submit: submitDiagnostics,
+        postSubmit: postSubmitDiagnostics, frames: diagnostics }).slice(0, 5500));
   }
 
   session.url = new URL(visible.url).origin + new URL(visible.url).pathname;
