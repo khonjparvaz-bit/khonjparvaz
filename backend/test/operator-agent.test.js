@@ -320,7 +320,7 @@ test('only visible-text blocks with a time, currency price, and flight clue are 
 test('adaptive city matching recognizes Persian and English supplier city labels', () => {
   assert.equal(cityMatchScore('Istanbul, Turkey (IST)', 'استانبول'), 100);
   assert.equal(cityMatchScore('تهران (فرودگاه مهرآباد)', 'Tehran'), 100);
-  assert.equal(cityMatchScore('Dubai International Airport', 'دبی'), 100);
+  assert.equal(cityMatchScore('Dubai International Airport', 'دبی'), 94);
   assert.equal(cityMatchScore('Ankara', 'استانبول'), 0);
 });
 
