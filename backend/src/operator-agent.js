@@ -1194,8 +1194,21 @@ async function searchAlibabaFlights(query) {
     // input values: those only prove what was typed into the search form.
     // Remove form controls and form subtrees before collecting route evidence.
     const routeEvidenceRoot = document.body?.cloneNode(true);
-    routeEvidenceRoot?.querySelectorAll('form,input,select,textarea,button,[contenteditable="true"]')
-      .forEach(el => el.remove());
+    if (routeEvidenceRoot) {
+      // Remove each individual field wrapper too, since some supplier forms
+      // render the selected city as a sibling label rather than an input value.
+      const controls = Array.from(routeEvidenceRoot.querySelectorAll('input,select,textarea'));
+      for (const control of controls) {
+        let fieldRoot = control;
+        for (let depth = 0; depth < 6 && fieldRoot.parentElement &&
+             fieldRoot.parentElement.querySelectorAll('input,select,textarea').length === 1; depth++) {
+          fieldRoot = fieldRoot.parentElement;
+        }
+        fieldRoot.remove();
+      }
+      routeEvidenceRoot.querySelectorAll('form,button,[contenteditable="true"]')
+        .forEach(el => el.remove());
+    }
     const routeText = clean(routeEvidenceRoot?.innerText || routeEvidenceRoot?.textContent).slice(0, 40000);
     const candidates = Array.from(document.querySelectorAll('body *')).filter(isVisible)
       .map(el => clean(el.innerText || el.textContent))
