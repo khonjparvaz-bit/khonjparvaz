@@ -134,7 +134,7 @@ async function main() {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => document.querySelector('#op-stop').disabled === false);
     assert.equal(await page.locator('#op-start').isEnabled(), false);
-    assert.match(await page.locator('#op-message').innerText(), /test-only login submitted/);
+    assert.match(await page.locator('#op-message').innerText(), /test session inspected after refresh/);
 
     await page.locator('#op-inspect').click();
     await page.waitForFunction(() => document.querySelector('#op-message').textContent.includes('test session inspected after refresh'));
