@@ -468,19 +468,8 @@ function cityMatchScore(candidate, requested) {
   const exact = candidateForms.some(a => requestedForms.some(b => a === b));
   if (exact) return info.airport ? 55 : 100;
 
-  // Match complete word sequences only; partial city names are unsafe.
-  const candidateTokens = info.core.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-  const requestedSequences = requestedForms.map(form =>
-    form.split(/[^\p{L}\p{N}]+/u).filter(Boolean)).filter(tokens => tokens.length);
-  const sequenceMatch = requestedSequences.some(wantedTokens => {
-    if (candidateTokens.length < wantedTokens.length ||
-        candidateTokens.length > wantedTokens.length + 1) return false;
-    for (let i = 0; i <= candidateTokens.length - wantedTokens.length; i++) {
-      if (wantedTokens.every((token, j) => candidateTokens[i + j] === token)) return true;
-    }
-    return false;
-  });
-  if (sequenceMatch) return info.airport ? 55 : 94;
+  // Require a complete normalized city/airport alias. Substring token
+  // matches can confuse distinct places (for example, York vs New York).
   return 0;
 }
 function scoreRouteField(field, role) {
