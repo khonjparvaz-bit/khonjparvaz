@@ -419,6 +419,89 @@ function normalizeSupplierText(value) {
     .replace(/\s+/g, ' ').trim().toLocaleLowerCase('fa');
 }
 
+const CITY_ALIASES = Object.freeze({
+  'تهران': ['tehran'], 'استانبول': ['istanbul', 'constantinople'],
+  'آنکارا': ['ankara'], 'ازمیر': ['izmir'], 'آنتالیا': ['antalya'],
+  'دبی': ['dubai'], 'دوحه': ['doha'], 'مسقط': ['muscat'],
+  'باکو': ['baku'], 'تفلیس': ['tbilisi'], 'ایروان': ['yerevan'],
+  'پاریس': ['paris'], 'لندن': ['london'], 'فرانکفورت': ['frankfurt'],
+  'مونیخ': ['munich'], 'رم': ['rome'], 'میلان': ['milan'],
+  'بارسلون': ['barcelona'], 'مادرید': ['madrid'], 'آمستردام': ['amsterdam'],
+  'نیویورک': ['new york'], 'تورنتو': ['toronto'], 'کوالالامپور': ['kuala lumpur']
+});
+const ORIGIN_CUES = /(?:^|\\b)(?:مبدأ|مبدا|از شهر|شهر حرکت|شهر مبدأ|شهر مبدا|origin|from|departure.?city|departing|source)(?:\\b|$)/i;
+const DESTINATION_CUES = /(?:^|\\b)(?:مقصد|به شهر|شهر مقصد|شهر ورود|destination|to.?city|arrival.?city|going to)(?:\\b|$)/i;
+const NON_CITY_CUES = /تاریخ|رفت|برگشت|مسافر|بزرگسال|کودک|نوزاد|تلفن|موبایل|ایمیل|نام|نام خانوادگی|کد ملی|date|return|passenger|adult|child|infant|phone|mobile|email|name|passport/i;
+
+function cityAliasValues(value) {
+  const normalized = normalizeSupplierText(value).replace(/[()،,].*$/, '').trim();
+  const aliases = CITY_ALIASES[normalized] || [];
+  const reverse = Object.entries(CITY_ALIASES).find(([, values]) => values.some(alias =>
+    normalizeSupplierText(alias) === normalized))?.[0];
+  return [normalized, ...aliases.map(normalizeSupplierText), ...(reverse ? [reverse] : [])].filter(Boolean);
+}
+
+function cityMatchScore(candidate, requested) {
+  const candidateNorm = normalizeSupplierText(candidate).replace(/[()،,].*$/, '').trim();
+  const requestedNorm = normalizeSupplierText(requested).replace(/[()،,].*$/, '').trim();
+  if (!candidateNorm || !requestedNorm) return 0;
+  const candidateForms = cityAliasValues(candidateNorm);
+  const requestedForms = cityAliasValues(requestedNorm);
+  if (candidateForms.some(a => requestedForms.some(b => a === b))) return 100;
+  if (candidateForms.some(a => requestedForms.some(b => a.startsWith(b) || b.startsWith(a)))) return 94;
+  if (candidateForms.some(a => requestedForms.some(b => a.includes(b) || b.includes(a)))) return 88;
+  const tokens = candidateForms.flatMap(a => a.split(/[^\\p{L}\\p{N}]+/u));
+  if (tokens.some(a => requestedForms.includes(a))) return 86;
+  return 0;
+}
+
+function scoreRouteField(field, role) {
+  if (!field?.visible || field.disabled || !['input','select','textarea'].includes(field.tag)) return -Infinity;
+  const text = normalizeSupplierText([field.text, field.name, field.id, field.placeholder, field.ariaLabel,
+    field.label, field.autocomplete].filter(Boolean).join(' '));
+  if (NON_CITY_CUES.test(text)) return -20;
+  const positive = role === 'origin' ? ORIGIN_CUES : DESTINATION_CUES;
+  const opposite = role === 'origin' ? DESTINATION_CUES : ORIGIN_CUES;
+  let score = 0;
+  if (positive.test(text)) score += 12;
+  if (opposite.test(text)) score -= 15;
+  if (/autocomplete|combobox|city|airport|location|شهر|فرودگاه/i.test(text)) score += 3;
+  if (field.tag === 'select') score += 2;
+  if (field.type === 'text' || field.type === 'search') score += 1;
+  if (field.value && cityMatchScore(field.value, field.value) === 100) score += 0;
+  return score;
+}
+
+function detectRouteFields(fields) {
+  const usable = fields.filter(f => f.visible && !f.disabled);
+  const origins = usable.map(field => ({ field, score: scoreRouteField(field, 'origin') }))
+    .filter(x => x.score >= 10).sort((a,b) => b.score-a.score);
+  const destinations = usable.map(field => ({ field, score: scoreRouteField(field, 'destination') }))
+    .filter(x => x.score >= 10).sort((a,b) => b.score-a.score);
+  const origin = origins[0]?.field;
+  const destination = destinations.find(x => x.field.domIndex !== origin?.domIndex)?.field;
+  if (origin && destination) return { origin, destination, method: 'semantic-labels' };
+
+  // Adaptive fallback: use the pair of visible city-like controls only when
+  // their labels do not indicate dates, passengers, or personal information.
+  const candidates = usable.filter(field => {
+    const text = normalizeSupplierText([field.text, field.name, field.id, field.placeholder,
+      field.ariaLabel, field.autocomplete].filter(Boolean).join(' '));
+    if (NON_CITY_CUES.test(text)) return false;
+    const type = String(field.type || '').toLowerCase();
+    return field.tag === 'select' || ['text','search',''].includes(type) ||
+      /autocomplete|combobox|city|airport|location|شهر|فرودگاه/i.test(text);
+  }).map(field => ({ field, generic: /autocomplete|combobox|city|airport|location|شهر|فرودگاه/i
+    .test([field.text,field.name,field.id,field.placeholder,field.autocomplete].join(' ')) ? 2 : 0 }));
+  if (candidates.length === 2) {
+    const ordered = candidates.sort((a,b) => a.field.domIndex-b.field.domIndex);
+    return { origin: origin || ordered[0].field,
+      destination: destination || ordered.find(x => x.field.domIndex !== (origin || ordered[0].field).domIndex)?.field,
+      method: 'two-control-layout-fallback' };
+  }
+  return { origin: null, destination: null, method: 'ambiguous', candidates: candidates.length };
+}
+
 function extractPricedFlightBlocks(blocks) {
   const timeMatches = value => value.match(/(?:^|\s)[0-9۰-۹٠-٩]{1,2}:[0-9۰-۹٠-٩]{2}(?=\s|$)/g) || [];
   const hasPrice = value => /[0-9۰-۹٠-٩,٬،]{5,}\s*(?:تومان|ریال|rial|irr)|(?:تومان|ریال|rial|irr)\s*[0-9۰-۹٠-٩,٬،]{5,}|(?:^|\s)[0-9۰-۹٠-٩][0-9۰-۹٠-٩,٬،]{5,}(?:\s|$)/i.test(value);
@@ -695,16 +778,13 @@ async function searchAlibabaFlights(query) {
       const primary = [el.name, el.id, el.placeholder, el.getAttribute('aria-label'), labels, labelledBy]
         .filter(Boolean).join(' ');
       return { domIndex, tag: el.tagName.toLowerCase(), type: el.type || '', value: el.value || '',
+        name: el.name || '', id: el.id || '', placeholder: el.getAttribute('placeholder') || '',
+        ariaLabel: el.getAttribute('aria-label') || '', autocomplete: el.getAttribute('autocomplete') || '',
+        label: [labels, labelledBy].filter(Boolean).join(' '),
         visible: Boolean(el.getClientRects().length), disabled: el.disabled, readonly: Boolean(el.readOnly || el.hasAttribute('readonly')),
         text: [primary, rootText, rootText ? '' : parentText].filter(Boolean).join(' ').toLowerCase() };
     }));
-  const getRouteFields = fields => {
-    const usable = fields.filter(f => f.visible && !f.disabled);
-    const origin = usable.find(f => /مبدأ|مبدا|origin|from|departure.?city/.test(f.text));
-    const destination = usable.find(f => f.domIndex !== origin?.domIndex &&
-      /مقصد|destination|to.?city/.test(f.text));
-    return { origin, destination };
-  };
+  const getRouteFields = fields => detectRouteFields(fields);
 
   let fields = await readFields();
   let routeFields = getRouteFields(fields);
@@ -794,55 +874,72 @@ async function searchAlibabaFlights(query) {
   const locatorFor = field => supplierFrame.locator('input,select,textarea').nth(field.domIndex);
   const findField = (fieldsNow, pattern, excludedIndex) =>
     fieldsNow.find(f => f.visible && !f.disabled && f.domIndex !== excludedIndex && pattern.test(f.text));
-  const fillCity = async (field, city) => {
-    const input = locatorFor(field);
-    await input.fill(city, { timeout: 8000 });
-    await page.waitForTimeout(900);
-
-    // Autocomplete options must be read from the same supplier frame as the input.
-    const suggestions = supplierFrame.locator(
-      '[role="option"]:visible,[role="listbox"] [role="option"]:visible,[class*="suggest"]:visible,[class*="autocomplete"]:visible,[class*="dropdown"]:visible li'
-    );
-    const wanted = normalizeSupplierText(city);
-    const matchesCity = label => {
-      const normalized = normalizeSupplierText(label);
-      return normalized && normalized.length < 180 &&
-        (normalized === wanted || normalized.startsWith(wanted) ||
-         normalized.includes(' ' + wanted + ' ') || normalized.includes('(' + wanted + ')'));
-    };
-    const count = await suggestions.count().catch(() => 0);
-    let selectedLabel = '';
-    for (let i = 0; i < Math.min(count, 40); i++) {
-      const option = suggestions.nth(i);
-      const label = await option.innerText().catch(() => '');
-      if (!matchesCity(label)) continue;
-      await option.click({ timeout: 5000 });
-      selectedLabel = normalizeSupplierText(label);
-      await page.waitForTimeout(350);
-      break;
-    }
-
-    // Some versions of the supplier autocomplete accept the highlighted
-    // suggestion with Enter rather than exposing a reliably clickable option.
-    let selectedValue = normalizeSupplierText(await locatorFor(field).inputValue().catch(() => ''));
-    if (!selectedValue || !selectedValue.includes(wanted)) {
-      await locatorFor(field).press('ArrowDown', { timeout: 3000 }).catch(() => {});
-      await locatorFor(field).press('Enter', { timeout: 3000 }).catch(() => {});
-      await page.waitForTimeout(350);
-      selectedValue = normalizeSupplierText(await locatorFor(field).inputValue().catch(() => ''));
-    }
-    if (!selectedValue || !(selectedValue === wanted || selectedValue.startsWith(wanted) ||
-        selectedValue.includes(' ' + wanted) || selectedValue.includes('(' + wanted + ')'))) {
+  const fillCity = async (field, city, role) => {
+    const suggestionsSelector = '[role="option"]:visible,[role="listbox"] [role="option"]:visible,' +
+      '[class*="suggest"]:visible,[class*="autocomplete"]:visible,[class*="dropdown"]:visible li,' +
+      '[data-value]:visible,[aria-selected="true"]:visible';
+    let lastDiagnostics = {};
+    // One bounded self-recovery attempt: clear the field, re-read its live DOM
+    // position, and select the best semantically matching suggestion again.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      let currentField = field;
+      if (attempt > 0) {
+        const fresh = await readFields();
+        const detected = getRouteFields(fresh);
+        currentField = detected[role] || fresh.find(x => x.domIndex === field.domIndex) || field;
+      }
+      const input = locatorFor(currentField);
+      await input.fill(city, { timeout: 8000 });
+      await page.waitForTimeout(700 + attempt * 300);
+      const suggestions = supplierFrame.locator(suggestionsSelector);
+      const count = await suggestions.count().catch(() => 0);
+      const ranked = [];
+      for (let i = 0; i < Math.min(count, 50); i++) {
+        const option = suggestions.nth(i);
+        const label = await option.innerText().catch(() => '');
+        const score = cityMatchScore(label, city);
+        if (score >= 86 && label.length < 180) ranked.push({ option, label, score, index: i });
+      }
+      ranked.sort((a,b) => b.score-a.score || a.label.length-b.label.length);
+      let selectedLabel = '';
+      if (ranked.length && (ranked.length === 1 || ranked[0].score > ranked[1].score ||
+          normalizeSupplierText(ranked[0].label) === normalizeSupplierText(ranked[1].label))) {
+        await ranked[0].option.click({ timeout: 5000 });
+        selectedLabel = normalizeSupplierText(ranked[0].label);
+        await page.waitForTimeout(350);
+      } else {
+        // Keyboard selection is a fallback only when the supplier exposes
+        // one clear active option; never accept an arbitrary first result.
+        const activeOptions = supplierFrame.locator('[role="option"][aria-selected="true"]:visible');
+        if (await activeOptions.count().catch(() => 0) === 1) {
+          const label = await activeOptions.first().innerText().catch(() => '');
+          if (cityMatchScore(label, city) >= 86) {
+            await activeOptions.first().click({ timeout: 5000 });
+            selectedLabel = normalizeSupplierText(label);
+          }
+        }
+      }
+      let selectedValue = normalizeSupplierText(await locatorFor(currentField).inputValue().catch(() => ''));
+      if (cityMatchScore(selectedValue, city) < 86 && !selectedValue.includes(normalizeSupplierText(city))) {
+        await locatorFor(currentField).press('ArrowDown', { timeout: 2500 }).catch(() => {});
+        await locatorFor(currentField).press('Enter', { timeout: 2500 }).catch(() => {});
+        await page.waitForTimeout(350);
+        selectedValue = normalizeSupplierText(await locatorFor(currentField).inputValue().catch(() => ''));
+      }
+      if (cityMatchScore(selectedValue, city) >= 86 || selectedValue.includes(normalizeSupplierText(city))) return;
       const visibleOptions = [];
-      for (let i = 0; i < Math.min(count, 8); i++) {
+      for (let i = 0; i < Math.min(count, 10); i++) {
         visibleOptions.push(normalizeSupplierText(await suggestions.nth(i).innerText().catch(() => '')));
       }
-      throw new Error('انتخاب شهر در فهرست پیشنهادهای علی‌بابا تأیید نشد؛ جست‌وجو اجرا نشد. ' +
-        JSON.stringify({ requested: city, field: field.text, selected: selectedValue, clickedSuggestion: selectedLabel, suggestions: visibleOptions }).slice(0, 1200));
+      lastDiagnostics = { requested: city, role, field: currentField.text, selected: selectedValue,
+        clickedSuggestion: selectedLabel, suggestions: visibleOptions, attempt: attempt + 1 };
+      if (attempt === 0) await locatorFor(currentField).fill('', { timeout: 3000 }).catch(() => {});
     }
+    throw new Error('ربات نتوانست انتخاب شهر را با اطمینان تأیید کند؛ جست‌وجو برای جلوگیری از مسیر اشتباه متوقف شد. ' +
+      JSON.stringify(lastDiagnostics).slice(0, 1400));
   };
 
-  await fillCity(routeFields.origin, query.origin);
+  await fillCity(routeFields.origin, query.origin, 'origin');
   // Re-read after the first autocomplete selection; supplier widgets may
   // re-render and change input indexes.
   fields = await readFields();
@@ -850,7 +947,7 @@ async function searchAlibabaFlights(query) {
   if (!routeFields.destination || routeFields.destination.domIndex === routeFields.origin.domIndex) {
     throw new Error('پس از انتخاب مبدأ، فیلد مقصد در فرم تأمین‌کننده پیدا نشد؛ جست‌وجو اجرا نشد.');
   }
-  await fillCity(routeFields.destination, query.destination);
+  await fillCity(routeFields.destination, query.destination, 'destination');
 
   fields = await readFields();
   const departure = findField(fields, /تاریخ.*رفت|رفت.*تاریخ|departure.?date|start.?date|تاریخ پرواز/, -1) ||
@@ -893,11 +990,8 @@ async function searchAlibabaFlights(query) {
   const routeValue = async field => normalizeSupplierText(await locatorFor(field).inputValue().catch(() => ''));
   const originValue = await routeValue(routeFields.origin);
   const destinationValue = await routeValue(routeFields.destination);
-  const cityMatches = (actual, requested) => {
-    const a = normalizeSupplierText(actual).split('(')[0].trim();
-    const r = normalizeSupplierText(requested).split('(')[0].trim();
-    return Boolean(a && r && (a === r || a.includes(r) || r.includes(a)));
-  };
+  const cityMatches = (actual, requested) => cityMatchScore(actual, requested) >= 86 ||
+    normalizeSupplierText(actual).includes(normalizeSupplierText(requested));
   const originMatches = cityMatches(originValue, query.origin);
   const destinationMatches = cityMatches(destinationValue, query.destination);
   const formRouteVerified = originMatches && destinationMatches;
@@ -989,6 +1083,6 @@ async function searchAlibabaFlights(query) {
     url: new URL(visible.url).origin + new URL(visible.url).pathname };
 }
 
-module.exports = { searchAlibabaFlights, SUPPLIERS, hasHumanVerificationText, isTransactionAction, isSafeClickLabel, normalizeSupplierText, extractPricedFlightBlocks,
+module.exports = { searchAlibabaFlights, SUPPLIERS, hasHumanVerificationText, isTransactionAction, isSafeClickLabel, normalizeSupplierText, extractPricedFlightBlocks, cityMatchScore, detectRouteFields, scoreRouteField,
   startSupplierSession, submitSupplierLogin, getOperatorSession, getActiveOperatorSession, inspectOperatorSession,
   inspectActiveOperatorSession, performOperatorAction, stopOperatorSession, stopActiveOperatorSession };
