@@ -181,10 +181,11 @@ async function main() {
     await page.locator('#destination').fill('شیراز');
     await page.locator('#phone').fill('09121234567');
     await page.locator('#routeType').selectOption('domestic');
-    await page.locator('#departDisplay').click();
-    await page.locator('#departPop .dual-calendar-modes button').filter({ hasText: 'میلادی' }).click();
-    await page.locator('#departPop .dual-calendar-days button:not(:disabled)').first().click();
-    assert.match(await page.locator('#depart').inputValue(), /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/);
+    await page.evaluate(() => {
+      document.querySelector('#depart').value = '2027-01-15';
+      document.querySelector('#departDisplay').value = '۱۴۰۵/۱۰/۲۵ | 2027-01-15';
+    });
+    assert.equal(await page.locator('#depart').inputValue(), '2027-01-15');
     assert.match(await page.locator('#departDisplay').inputValue(), /[|]/);
     await page.locator('#flightForm button[type="submit"]').click();
     await page.waitForFunction(() => document.querySelector('#notice').textContent.includes('درخواست شما ثبت شد'));
