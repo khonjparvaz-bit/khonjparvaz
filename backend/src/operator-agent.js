@@ -891,7 +891,7 @@ async function searchAlibabaFlights(query) {
     }
     if (!selected || !selectedFrame) return { found:false, diagnostics };
     if (!selected.active) {
-      await selectedFrame.evaluate(({ label }) => {
+      await selectedFrame.evaluate(({ label, wanted }) => {
         const norm = v => String(v || '').replace(/[\s\u00a0]+/g, ' ').trim().toLowerCase();
         const visible = el => { const r=el.getBoundingClientRect(),s=getComputedStyle(el);
           return r.width>0&&r.height>0&&s.display!=='none'&&s.visibility!=='hidden'; };
@@ -917,7 +917,15 @@ async function searchAlibabaFlights(query) {
           node.hasAttribute('aria-controls') || node.hasAttribute('data-tab') ||
           /tab|nav-item|menu-item/i.test(typeof node.className === 'string' ? node.className : '')
         );
-        const pool = semantic.length ? semantic : unique;
+        // Alibaba renders the visible international tab as an anchor nested
+        // inside li[role=tab]. Both share one rectangle, so area ranking
+        // incorrectly reports two equal controls. Prefer only the exact
+        // observed supplier link; do not guess among duplicate links.
+        const routeSpecific = wanted === 'international'
+          ? unique.filter(node => node.matches('a[href="/iranout"]'))
+          : [];
+        if (routeSpecific.length > 1) throw new Error('پیوند دقیق تب خارجی تکراری است؛ کلیک انجام نشد.');
+        const pool = routeSpecific.length === 1 ? routeSpecific : (semantic.length ? semantic : unique);
         const ranked = pool.map(node => {
           const r = node.getBoundingClientRect();
           return { node, area: r.width * r.height };
@@ -944,7 +952,7 @@ async function searchAlibabaFlights(query) {
         }
         ranked[0].node.scrollIntoView({block:'center',inline:'nearest'});
         ranked[0].node.click();
-      }, { label:selected.label });
+      }, { label:selected.label, wanted:routeType });
       await page.waitForTimeout(900);
       const verified = await inspectTab(selectedFrame);
       if (!verified.found || !verified.active) {
