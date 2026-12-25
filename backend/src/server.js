@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { demoAdapter } = require('./adapters/demo');
-const { createQuoteStore, validateQuoteInput } = require('./quote-requests');
+const { createQuoteStore, createMemoryQuoteStore, validateQuoteInput } = require('./quote-requests');
 const { searchAcrossSuppliers } = require('./search');
 const { verifyPassword, rateLimitKey, createSession, getSession, destroySession, parseCookies } = require('./admin-auth');
 const { startSupplierSession, submitSupplierLogin, getOperatorSession, getActiveOperatorSession, inspectOperatorSession, inspectActiveOperatorSession, performOperatorAction, stopOperatorSession, stopActiveOperatorSession, searchAlibabaFlights } = require('./operator-agent');
@@ -92,7 +92,8 @@ function writeOperatorStartLog({ requestId, phase, status, startedAt, supplier }
 }
 
 let latestAlibabaPreview = null;
-const quoteStore = process.env.DATABASE_URL ? createQuoteStore(process.env.DATABASE_URL) : null;
+const quoteStore = process.env.DATABASE_URL ? createQuoteStore(process.env.DATABASE_URL)
+  : process.env.APP_ENV === 'staging' ? createMemoryQuoteStore() : null;
 const quoteRateAttempts = new Map();
 
 function quoteRateLimit(key, max, windowMs) {
