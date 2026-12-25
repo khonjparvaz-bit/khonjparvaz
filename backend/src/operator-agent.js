@@ -924,7 +924,23 @@ async function searchAlibabaFlights(query) {
         }).sort((a,b) => a.area - b.area);
         if (!ranked.length) throw new Error('کنترل قابل کلیک تب پیدا نشد');
         if (ranked.length > 1 && ranked[0].area >= ranked[1].area * 0.8) {
-          throw new Error('چند کنترل هم‌ارز برای تب پیدا شد؛ برای جلوگیری از کلیک اشتباه متوقف شد');
+          const candidates = ranked.slice(0, 8).map(({node, area}) => {
+            const rect = node.getBoundingClientRect();
+            return {
+              tag: node.tagName.toLowerCase(),
+              role: node.getAttribute('role') || '',
+              label: String(node.innerText || node.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 100),
+              className: typeof node.className === 'string' ? node.className.slice(0, 140) : '',
+              id: node.id || '',
+              ariaControls: node.getAttribute('aria-controls') || '',
+              dataTab: node.getAttribute('data-tab') || '',
+              area: Math.round(area),
+              rect: {x:Math.round(rect.x), y:Math.round(rect.y), width:Math.round(rect.width), height:Math.round(rect.height)},
+              html: node.outerHTML.slice(0, 500)
+            };
+          });
+          throw new Error('چند کنترل هم‌ارز برای تب پیدا شد؛ برای جلوگیری از کلیک اشتباه متوقف شد. تشخیص: ' +
+            JSON.stringify({label, candidates}).slice(0, 3500));
         }
         ranked[0].node.scrollIntoView({block:'center',inline:'nearest'});
         ranked[0].node.click();
