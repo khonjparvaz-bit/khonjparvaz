@@ -120,6 +120,16 @@
           <div class="tile"><b>تنظیمات و کاربران</b><span>مدیریت دسترسی‌ها، ثبت رویدادها و توقف اضطراری اپراتور</span></div>
         </div>
 
+        <section class="operator" id="quote-requests-panel">
+          <h2>درخواست‌های استعلام مشتریان</h2>
+          <p class="muted">فقط درخواست‌های ثبت‌شده در پایگاه داده نمایش داده می‌شوند. قیمت تا زمان تأیید مدیر برای مشتری مخفی است.</p>
+          <div class="operator-grid">
+            <label>فیلتر وضعیت<select id="quote-filter"><option value="">همه درخواست‌ها</option><option value="new">جدید</option><option value="in_review">در حال بررسی</option><option value="answered">پاسخ داده‌شده</option><option value="cancelled">بسته‌شده</option></select></label>
+            <div><button id="quote-refresh" class="secondary" type="button">به‌روزرسانی فهرست</button></div>
+          </div>
+          <div id="quote-list-status" class="msg" role="status">برای دریافت درخواست‌ها، فهرست را به‌روزرسانی کنید.</div>
+          <div id="quote-list" class="sections"></div>
+        </section>
         <section class="operator" id="alibaba-live-search">
           <h2>جست‌وجوی زنده پرواز علی‌بابا</h2>
           <p class="muted">این بخش فقط از نشست فعال علی‌بابا استفاده می‌کند و خرید یا صدور بلیت انجام نمی‌دهد.</p>
@@ -781,6 +791,51 @@
       } finally { button.disabled = false; }
     });
 
+    const quoteList=document.getElementById('quote-list');
+    const quoteListStatus=document.getElementById('quote-list-status');
+    async function loadQuoteRequests(){
+      quoteListStatus.textContent='در حال دریافت درخواست‌ها…';quoteList.replaceChildren();
+      try{
+        const filter=document.getElementById('quote-filter').value;
+        const response=await fetch(API_BASE+'/api/admin/quote-requests'+(filter?'?status='+encodeURIComponent(filter):''),{credentials:'include',cache:'no-store'});
+        const data=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(data.error||'دریافت درخواست‌ها انجام نشد.');
+        const rows=Array.isArray(data.requests)?data.requests:[];
+        quoteListStatus.textContent=rows.length+' درخواست دریافت شد.';
+        if(!rows.length){quoteListStatus.textContent+=' هنوز درخواستی ثبت نشده است.';return;}
+        const fmt=new Intl.NumberFormat('fa-IR');
+        rows.forEach(item=>{
+          const card=document.createElement('article');card.className='tile';card.style.gridColumn='1/-1';
+          const title=document.createElement('b');title.textContent=item.origin_text+' ← '+item.destination_text+' · '+item.phone;
+          const meta=document.createElement('span');meta.textContent='شناسه '+item.id+' | '+item.depart_date+' | '+(item.trip_type==='round'?'رفت‌وبرگشت':'یک‌طرفه')+' | '+item.passengers+' مسافر | '+(item.route_type==='domestic'?'داخلی':'خارجی')+' | وضعیت: '+item.status;
+          const replyLabel=document.createElement('label');replyLabel.textContent='پاسخ آژانس';
+          const reply=document.createElement('textarea');reply.rows=3;reply.maxLength=4000;reply.style.width='100%';reply.style.padding='10px';reply.value=item.admin_reply||'';
+          const priceLabel=document.createElement('label');priceLabel.textContent='قیمت تأییدشده (تومان)';
+          const price=document.createElement('input');price.type='number';price.min='0';price.step='1';price.style.width='100%';price.value=item.approved_price_toman??'';
+          const statusLabel=document.createElement('label');statusLabel.textContent='وضعیت جدید';
+          const status=document.createElement('select');status.style.width='100%';
+          [['in_review','در حال بررسی'],['answered','پاسخ داده‌شده و قیمت تأیید شد'],['cancelled','بسته‌شده']].forEach(([v,l])=>{const o=document.createElement('option');o.value=v;o.textContent=l;status.appendChild(o)});
+          status.value=item.status==='new'?'in_review':item.status;
+          const save=document.createElement('button');save.type='button';save.textContent='ذخیره پاسخ و وضعیت';
+          const note=document.createElement('small');note.textContent='برای وضعیت «پاسخ داده‌شده» قیمت به تومان الزامی است؛ در وضعیت‌های دیگر قیمت به مشتری نمایش داده نمی‌شود.';
+          save.addEventListener('click',async()=>{
+            const nextStatus=status.value,priceValue=price.value===''?null:Number(price.value);
+            if(nextStatus==='answered'&&(!Number.isSafeInteger(priceValue)||priceValue<0)){alert('برای تأیید قیمت، مبلغ صحیح به تومان وارد کنید.');return;}
+            save.disabled=true;note.textContent='در حال ذخیره…';
+            try{
+              const response=await fetch(API_BASE+'/api/admin/quote-requests/'+item.id+'/reply',{method:'POST',credentials:'include',headers:{'content-type':'application/json'},body:JSON.stringify({status:nextStatus,adminReply:reply.value,approvedPriceToman:nextStatus==='answered'?priceValue:null})});
+              const result=await response.json().catch(()=>({}));
+              if(!response.ok)throw new Error(result.error||'ذخیره پاسخ انجام نشد.');
+              note.textContent='پاسخ با موفقیت ذخیره شد.';await loadQuoteRequests();
+            }catch(error){note.textContent=error.message||'خطا در ذخیره پاسخ.';}
+            finally{save.disabled=false;}
+          });
+          card.append(title,meta,replyLabel,reply,priceLabel,price,statusLabel,status,save,note);quoteList.appendChild(card);
+        });
+      }catch(error){quoteListStatus.textContent=error.message||'خطا در دریافت فهرست.';}
+    }
+    document.getElementById('quote-refresh').addEventListener('click',loadQuoteRequests);
+    document.getElementById('quote-filter').addEventListener('change',loadQuoteRequests);
     checkSession();
     window.setInterval(checkSession, 60000);
     window.addEventListener('focus', checkSession);
