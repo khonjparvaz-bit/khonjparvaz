@@ -908,9 +908,26 @@ async function searchAlibabaFlights(query) {
           return null;
         }).filter(Boolean);
         const unique = [...new Set(targets)];
-        if (unique.length !== 1) throw new Error('تب موردنظر یکتا نیست');
-        unique[0].scrollIntoView({block:'center',inline:'nearest'});
-        unique[0].click();
+        // Prefer the smallest clearly interactive tab control when nested
+        // text wrappers resolve to more than one ancestor. If two controls
+        // are equally plausible (for example duplicated responsive tabs),
+        // fail closed rather than clicking an arbitrary one.
+        const semantic = unique.filter(node =>
+          node.matches('a,button,[role="tab"],[role="button"],[onclick]') ||
+          node.hasAttribute('aria-controls') || node.hasAttribute('data-tab') ||
+          /tab|nav-item|menu-item/i.test(typeof node.className === 'string' ? node.className : '')
+        );
+        const pool = semantic.length ? semantic : unique;
+        const ranked = pool.map(node => {
+          const r = node.getBoundingClientRect();
+          return { node, area: r.width * r.height };
+        }).sort((a,b) => a.area - b.area);
+        if (!ranked.length) throw new Error('کنترل قابل کلیک تب پیدا نشد');
+        if (ranked.length > 1 && ranked[0].area >= ranked[1].area * 0.8) {
+          throw new Error('چند کنترل هم‌ارز برای تب پیدا شد؛ برای جلوگیری از کلیک اشتباه متوقف شد');
+        }
+        ranked[0].node.scrollIntoView({block:'center',inline:'nearest'});
+        ranked[0].node.click();
       }, { label:selected.label });
       await page.waitForTimeout(900);
       const verified = await inspectTab(selectedFrame);
