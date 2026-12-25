@@ -47,6 +47,61 @@ function validateQuoteInput(body) {
     routeType: body.routeType, originCode, destinationCode };
 }
 
+function createMemoryQuoteStore() {
+  // Free staging-only store. Data is intentionally ephemeral and disappears on restart/redeploy.
+  const rows = [];
+  let nextId = 1;
+  return {
+    async create(input) {
+      const trackingCode = createTrackingCode();
+      const row = {
+        id: nextId++, tracking_code_hash: trackingCodeHash(trackingCode), phone: input.phone,
+        origin_text: input.origin, origin_code: input.originCode, destination_text: input.destination,
+        destination_code: input.destinationCode, depart_date: input.departureDate,
+        return_date: input.returnDate, passengers: input.passengers, trip_type: input.tripType,
+        route_type: input.routeType, status: 'new', admin_reply: null,
+        approved_price_toman: null, created_at: new Date().toISOString(), responded_at: null
+      };
+      rows.unshift(row);
+      return { trackingCode, id: row.id, status: row.status, created_at: row.created_at };
+    },
+    async lookup(phone, trackingCode) {
+      const normalizedPhone = normalizePhone(phone);
+      if (!normalizedPhone || typeof trackingCode !== 'string' || !/^KP-[A-F0-9]{32}$/.test(trackingCode)) return null;
+      const row = rows.find(item => item.phone === normalizedPhone &&
+        item.tracking_code_hash === trackingCodeHash(trackingCode));
+      if (!row) return null;
+      return {
+        origin: row.origin_text, destination: row.destination_text,
+        departureDate: row.depart_date, returnDate: row.return_date,
+        passengers: row.passengers, tripType: row.trip_type, routeType: row.route_type,
+        status: row.status, adminReply: row.status === 'answered' ? row.admin_reply : null,
+        approvedPriceToman: row.status === 'answered' ? row.approved_price_toman : null,
+        createdAt: row.created_at, respondedAt: row.responded_at
+      };
+    },
+    async list(status) {
+      const allowed = ['new', 'in_review', 'answered', 'cancelled'];
+      return rows.filter(row => !status || !allowed.includes(status) || row.status === status)
+        .slice(0, 200).map(({ tracking_code_hash, ...row }) => ({ ...row }));
+    },
+    async reply(id, { status, adminReply, approvedPriceToman }) {
+      if (!Number.isSafeInteger(Number(id)) || Number(id) <= 0 ||
+          !['in_review', 'answered', 'cancelled'].includes(status) ||
+          typeof adminReply !== 'string' || adminReply.length > 4000 ||
+          (status === 'answered' && (!Number.isSafeInteger(approvedPriceToman) || approvedPriceToman < 0)) ||
+          (status !== 'answered' && approvedPriceToman !== null)) return null;
+      const row = rows.find(item => item.id === Number(id));
+      if (!row) return null;
+      row.status = status; row.admin_reply = adminReply;
+      row.approved_price_toman = approvedPriceToman;
+      row.responded_at = status === 'answered' ? new Date().toISOString() : null;
+      return { id: row.id, status: row.status, responded_at: row.responded_at };
+    },
+    async close() { rows.length = 0; }
+  };
+}
+
 function createQuoteStore(databaseUrl) {
   if (!databaseUrl) throw new Error('DATABASE_URL is not configured.');
   const { Pool } = require('pg');
@@ -122,4 +177,4 @@ function createQuoteStore(databaseUrl) {
   };
 }
 
-module.exports = { createQuoteStore, normalizePhone, validIsoDate, validateQuoteInput, createTrackingCode, trackingCodeHash };
+module.exports = { createQuoteStore, createMemoryQuoteStore, normalizePhone, validIsoDate, validateQuoteInput, createTrackingCode, trackingCodeHash };
