@@ -1110,63 +1110,84 @@ async function searchAlibabaFlights(query) {
     }
   }
 
-  // Verify the supplier form still contains the requested cities before submitting.
-  // Some supplier result pages omit the route name even though the selected form values are correct.
-  fields = await readFields();
-  routeFields = getRouteFields(fields);
-  if (!routeFields.origin || !routeFields.destination) {
-    throw new Error('پیش از جست‌وجو، فیلدهای مبدأ و مقصد قابل تأیید نیستند؛ جست‌وجو اجرا نشد.');
-  }
+  // Re-verify both route fields after date/passenger widgets have finished
+  // re-rendering. Some supplier autocomplete components clear the first city
+  // when the second city is selected. Repair the destination first and the
+  // origin last, then read both live values again before submitting.
   const routeValue = async field => normalizeSupplierText(await locatorFor(field).inputValue().catch(() => ''));
-  let originValue = await routeValue(routeFields.origin);
-  let destinationValue = await routeValue(routeFields.destination);
   const cityMatches = (actual, requested) => cityMatchScore(actual, requested) >= 90;
-  let originMatches = cityMatches(originValue, query.origin);
-  let destinationMatches = cityMatches(destinationValue, query.destination);
-  let formRouteVerified = originMatches && destinationMatches;
+  let originValue = '';
+  let destinationValue = '';
+  let originMatches = false;
+  let destinationMatches = false;
+  let formRouteVerified = false;
 
-  // Some supplier widgets clear one autocomplete value after date/passenger
-  // controls trigger a component refresh. Refill only the route field that
-  // failed final verification, then read the live DOM again before deciding.
-  if (!formRouteVerified) {
-    if (!originMatches) await fillCity(routeFields.origin, query.origin, 'origin');
+  for (let repairAttempt = 0; repairAttempt < 3; repairAttempt++) {
     fields = await readFields();
     routeFields = getRouteFields(fields);
-    if (!routeFields.origin || !routeFields.destination) {
-      throw new Error('پس از اصلاح مسیر، فیلدهای مبدأ و مقصد دوباره قابل شناسایی نبودند؛ جست‌وجو اجرا نشد.');
+    if (!routeFields.origin || !routeFields.destination ||
+        routeFields.origin.domIndex === routeFields.destination.domIndex) {
+      throw new Error('پیش از جست‌وجو، فیلدهای مستقل مبدأ و مقصد قابل تأیید نیستند؛ جست‌وجو اجرا نشد.');
     }
-    const refreshedOrigin = normalizeSupplierText(await locatorFor(routeFields.origin).inputValue().catch(() => ''));
-    const refreshedDestination = normalizeSupplierText(await locatorFor(routeFields.destination).inputValue().catch(() => ''));
-    if (cityMatches(refreshedOrigin, query.origin) && !cityMatches(refreshedDestination, query.destination)) {
-      await fillCity(routeFields.destination, query.destination, 'destination');
-    } else if (!cityMatches(refreshedOrigin, query.origin) && cityMatches(refreshedDestination, query.destination)) {
-      await fillCity(routeFields.origin, query.origin, 'origin');
-    } else if (!cityMatches(refreshedOrigin, query.origin) && !cityMatches(refreshedDestination, query.destination)) {
-      await fillCity(routeFields.origin, query.origin, 'origin');
-      fields = await readFields();
-      routeFields = getRouteFields(fields);
-      if (!routeFields.destination) throw new Error('فیلد مقصد پس از اصلاح مبدأ پیدا نشد.');
+
+    originValue = await routeValue(routeFields.origin);
+    destinationValue = await routeValue(routeFields.destination);
+    originMatches = cityMatches(originValue, query.origin);
+    destinationMatches = cityMatches(destinationValue, query.destination);
+    if (originMatches && destinationMatches) {
+      formRouteVerified = true;
+      break;
+    }
+
+    // Fill destination first if needed. Re-detect the controls after every
+    // autocomplete selection because Alibaba may replace the input nodes.
+    if (!destinationMatches) {
       await fillCity(routeFields.destination, query.destination, 'destination');
     }
+
     fields = await readFields();
     routeFields = getRouteFields(fields);
-    if (!routeFields.origin || !routeFields.destination) {
-      throw new Error('پس از تلاش مجدد، فیلدهای مسیر قابل تأیید نیستند؛ جست‌وجو اجرا نشد.');
+    if (!routeFields.origin || !routeFields.destination ||
+        routeFields.origin.domIndex === routeFields.destination.domIndex) {
+      throw new Error('پس از انتخاب مقصد، فیلدهای مستقل مسیر دوباره قابل شناسایی نبودند؛ جست‌وجو اجرا نشد.');
     }
-    originValue = normalizeSupplierText(await locatorFor(routeFields.origin).inputValue().catch(() => ''));
-    destinationValue = normalizeSupplierText(await locatorFor(routeFields.destination).inputValue().catch(() => ''));
+
+    originValue = await routeValue(routeFields.origin);
+    destinationValue = await routeValue(routeFields.destination);
+    originMatches = cityMatches(originValue, query.origin);
+    destinationMatches = cityMatches(destinationValue, query.destination);
+
+    // Select origin last: supplier widgets can clear the origin when the
+    // destination autocomplete commits. This ordering avoids leaving it blank.
+    if (!originMatches) {
+      await fillCity(routeFields.origin, query.origin, 'origin');
+    }
+
+    await page.waitForTimeout(500);
+    fields = await readFields();
+    routeFields = getRouteFields(fields);
+    if (!routeFields.origin || !routeFields.destination ||
+        routeFields.origin.domIndex === routeFields.destination.domIndex) {
+      throw new Error('پس از انتخاب مبدأ، فیلدهای مستقل مسیر قابل تأیید نیستند؛ جست‌وجو اجرا نشد.');
+    }
+
+    originValue = await routeValue(routeFields.origin);
+    destinationValue = await routeValue(routeFields.destination);
     originMatches = cityMatches(originValue, query.origin);
     destinationMatches = cityMatches(destinationValue, query.destination);
     formRouteVerified = originMatches && destinationMatches;
+    if (formRouteVerified) break;
   }
+
   if (!formRouteVerified) {
     const routeDiagnostics = {
       requested: { origin: String(query.origin || ''), destination: String(query.destination || '') },
       selected: { origin: originValue, destination: destinationValue },
       matches: { origin: originMatches, destination: destinationMatches },
+      repairAttempts: 3,
       fields: {
-        origin: { index: routeFields.origin.domIndex, label: routeFields.origin.text },
-        destination: { index: routeFields.destination.domIndex, label: routeFields.destination.text }
+        origin: { index: routeFields?.origin?.domIndex ?? null, label: routeFields?.origin?.text || '' },
+        destination: { index: routeFields?.destination?.domIndex ?? null, label: routeFields?.destination?.text || '' }
       }
     };
     throw new Error('مبدأ یا مقصد انتخاب‌شده در فرم تأمین‌کننده با درخواست شما تطبیق ندارد؛ جست‌وجو اجرا نشد. جزئیات تشخیصی: ' + JSON.stringify(routeDiagnostics).slice(0, 1800));
