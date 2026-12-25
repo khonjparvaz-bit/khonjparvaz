@@ -164,41 +164,57 @@ async function main() {
     await page.waitForFunction(() => document.querySelector('#op-message').textContent.includes('ارتباط شروع نشست قطع شد'));
     assert.equal(await page.locator('#op-start').isEnabled(), true, 'start button is re-enabled after network failure');
 
-    // Customer search uses only mocked inventory in this browser test.
-    let customerSearchCount = 0;
-    let customerSearchBody;
-    await page.route('**/api/flights/search', async route => {
-      customerSearchCount++;
-      customerSearchBody = route.request().postDataJSON();
-      if (customerSearchCount > 1) return route.fulfill({
-        status: 503, contentType: 'application/json',
-        body: JSON.stringify({ dataMode: 'unavailable' })
-      });
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
-        dataMode: 'demo', results: [{ isDemo: true, airline: 'Test airline', origin: 'THR',
-          destination: 'SYZ', departureAt: '2027-01-15T08:00:00+03:30',
-          customerPriceToman: 12000000, gatewayFeeToman: 0, amountDueToman: 12000000 }]
+    // Customer quote request uses a mocked API; no database or live supplier is contacted.
+    let quoteCreateCount = 0;
+    let quoteCreateBody = null;
+    await page.route('**/api/quote-requests', async route => {
+      quoteCreateCount++;
+      quoteCreateBody = route.request().postDataJSON();
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({
+        trackingCode: 'KP-0123456789ABCDEF0123456789ABCDEF',
+        request: { id: 7, status: 'new' }
       }) });
     });
     await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
     await page.locator('input[name="trip"][value="one"]').check();
     await page.locator('#origin').fill('تهران');
     await page.locator('#destination').fill('شیراز');
+    await page.locator('#phone').fill('09121234567');
+    await page.locator('#routeType').selectOption('domestic');
     await page.locator('#departDisplay').click();
     await page.locator('#departPop .dual-calendar-modes button').filter({ hasText: 'میلادی' }).click();
     await page.locator('#departPop .dual-calendar-days button:not(:disabled)').first().click();
     assert.match(await page.locator('#depart').inputValue(), /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/);
     assert.match(await page.locator('#departDisplay').inputValue(), /[|]/);
     await page.locator('#flightForm button[type="submit"]').click();
-    await page.waitForFunction(() => document.querySelector('#notice').textContent.includes('داده آزمایشی'));
-    assert.equal(customerSearchBody.origin, 'THR');
-    assert.equal(customerSearchBody.destination, 'SYZ');
-    assert.equal(customerSearchBody.tripType, 'one');
-    assert.match(await page.locator('#notice').innerText(), /Test airline/);
-    await page.locator('#flightForm button[type="submit"]').click();
-    await page.waitForFunction(() => document.querySelector('#notice').textContent.includes('جست‌وجوی زنده هنوز فعال نیست'));
-    assert.equal(customerSearchCount, 2);
-    assert.equal(await page.locator('#notice .request-whatsapp').isVisible(), true);
+    await page.waitForFunction(() => document.querySelector('#notice').textContent.includes('درخواست شما ثبت شد'));
+    assert.equal(quoteCreateCount, 1);
+    assert.equal(quoteCreateBody.origin, 'تهران');
+    assert.equal(quoteCreateBody.destination, 'شیراز');
+    assert.equal(quoteCreateBody.phone, '09121234567');
+    assert.equal(quoteCreateBody.tripType, 'one');
+    assert.equal(quoteCreateBody.routeType, 'domestic');
+    assert.match(await page.locator('#notice').innerText(), /KP-0123456789ABCDEF0123456789ABCDEF/);
+    assert.equal(await page.locator('#notice .request-whatsapp').getAttribute('href'), '/my-requests.html');
+    assert.equal(await page.locator('#supplier-preview').count(), 0, 'supplier preview is not exposed publicly');
+
+    // Customer tracking page reveals only the approved reply and price after approval.
+    await page.route('**/api/quote-requests/lookup', route => route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({ found: true, request: {
+        status: 'answered', origin: 'تهران', destination: 'شیراز',
+        departureDate: '2027-01-15', returnDate: null, passengers: 1,
+        tripType: 'one', routeType: 'domestic',
+        adminReply: 'پرواز تأیید شد.', approvedPriceToman: 12500000
+      } })
+    }));
+    await page.goto(base + '/my-requests.html', { waitUntil: 'domcontentloaded' });
+    await page.locator('#phone').fill('09121234567');
+    await page.locator('#code').fill('KP-0123456789ABCDEF0123456789ABCDEF');
+    await page.locator('#submit').click();
+    await page.waitForFunction(() => document.querySelector('#result').textContent.includes('قیمت تأییدشده'));
+    assert.match(await page.locator('#result').innerText(), /۱۲٬۵۰۰٬۰۰۰/);
+    assert.match(await page.locator('#result').innerText(), /پرواز تأیید شد/);
 
     process.stdout.write('container smoke passed: local auth, active status restore, inspect, id-less stop, restart and network error' + String.fromCharCode(10));
   } finally {
