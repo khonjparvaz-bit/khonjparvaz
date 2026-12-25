@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  normalizePhone, validIsoDate, validateQuoteInput, createTrackingCode, trackingCodeHash
+  normalizePhone, validIsoDate, validateQuoteInput, createTrackingCode, trackingCodeHash, createMemoryQuoteStore
 } = require('../src/quote-requests');
 
 test('normalizes Iranian mobile numbers without exposing alternate formats', () => {
@@ -49,4 +49,27 @@ test('rejects invalid quote routes, dates, and passenger counts', () => {
   assert.equal(validateQuoteInput({ ...base, departureDate: '2027-02-30' }), null);
   assert.equal(validateQuoteInput({ ...base, passengers: 10 }), null);
   assert.equal(validateQuoteInput({ ...base, tripType: 'round', returnDate: '2027-01-30' }), null);
+});
+
+test('free in-memory staging store creates, lists, answers, and tracks a quote', async () => {
+  const store = createMemoryQuoteStore();
+  const input = validateQuoteInput({
+    phone: '09199196686', origin: 'تهران', destination: 'شیراز',
+    departureDate: '2027-01-31', passengers: 1, tripType: 'one',
+    routeType: 'domestic'
+  });
+  const created = await store.create(input);
+  assert.match(created.trackingCode, /^KP-[A-F0-9]{32}$/);
+  assert.equal((await store.list('new')).length, 1);
+  assert.equal((await store.lookup(input.phone, created.trackingCode)).status, 'new');
+  await store.reply(created.id, {
+    status: 'answered', adminReply: 'پرواز تأیید شد.',
+    approvedPriceToman: 12500000
+  });
+  const found = await store.lookup(input.phone, created.trackingCode);
+  assert.equal(found.status, 'answered');
+  assert.equal(found.adminReply, 'پرواز تأیید شد.');
+  assert.equal(found.approvedPriceToman, 12500000);
+  assert.equal((await store.list('answered')).length, 1);
+  await store.close();
 });
