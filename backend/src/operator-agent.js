@@ -978,7 +978,23 @@ async function searchAlibabaFlights(query) {
     throw new Error('تب پرواز انتخاب شد، اما دو فیلد مستقل مبدأ و مقصد شناسایی نشدند؛ جست‌وجو اجرا نشد.');
   }
 
-  const locatorFor = field => supplierFrame.locator('input,select,textarea').nth(field.domIndex);
+  // Prefer a stable supplier DOM identity over a positional index. Alibaba
+  // replaces/reorders autocomplete inputs after committing a city; an old
+  // nth() locator can silently point at the other route field (e.g. origin
+  // airport becomes the destination). Fall back to the live index only when
+  // the field has no stable id/name, and require uniqueness for stable keys.
+  const locatorFor = field => {
+    const tag = ['input','select','textarea'].includes(field?.tag) ? field.tag : 'input';
+    if (field?.id) {
+      const byId = supplierFrame.locator(`${tag}[id=${JSON.stringify(String(field.id))}]`);
+      return byId;
+    }
+    if (field?.name) {
+      const byName = supplierFrame.locator(`${tag}[name=${JSON.stringify(String(field.name))}]`);
+      return byName;
+    }
+    return supplierFrame.locator('input,select,textarea').nth(field.domIndex);
+  };
   const findField = (fieldsNow, pattern, excludedIndex) =>
     fieldsNow.find(f => f.visible && !f.disabled && f.domIndex !== excludedIndex && pattern.test(f.text));
   const fillCity = async (field, city, role) => {
