@@ -22,7 +22,7 @@
 <body>
 <header><div class="container nav">
   <a class="brand" href="#"><img src="logo.jpeg" alt="لوگوی خنج پرواز"><span>KHONJPARVAZ</span></a>
-  <nav><a href="#flight" data-i18n="flightNav">جست‌وجوی پرواز</a><a href="#services" data-i18n="servicesNav">خدمات</a><a href="#about" data-i18n="aboutNav">درباره ما</a><a href="#contact" data-i18n="contactNav">تماس</a></nav>
+  <nav><a href="#flight" data-i18n="flightNav">جست‌وجوی پرواز</a><a href="/my-requests.html">پیگیری</a><a href="#services" data-i18n="servicesNav">خدمات</a><a href="#about" data-i18n="aboutNav">درباره ما</a><a href="#contact" data-i18n="contactNav">تماس</a></nav>
   <select class="lang" id="language" aria-label="زبان"><option value="fa">فارسی</option><option value="en">English</option><option value="ar">العربية</option></select>
 </div></header>
 <main>
@@ -36,6 +36,8 @@
     <label><input type="radio" name="trip" value="one"><span data-i18n="oneWay">یک‌طرفه</span></label>
   </div></div>
   <div class="fields">
+    <div class="field"><label for="phone">شماره موبایل</label><input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="0912xxxxxxx" maxlength="14"></div>
+    <div class="field"><label for="routeType">نوع مسیر</label><select id="routeType" name="routeType"><option value="domestic">پرواز داخلی</option><option value="international">پرواز خارجی</option></select></div>
     <div class="field"><label for="origin" data-i18n="origin">مبدأ</label><input id="origin" name="origin" required placeholder="مثلاً تهران" data-placeholder="originHint"></div>
     <div class="field"><label for="destination" data-i18n="destination">مقصد</label><input id="destination" name="destination" required placeholder="مثلاً شیراز" data-placeholder="destinationHint"></div>
     <div class="field"><label for="departDisplay" data-i18n="depart">تاریخ رفت</label><div class="dual-date-picker"><input id="departDisplay" type="text" placeholder="شمسی | میلادی" readonly required><input id="depart" name="depart" type="hidden" required><div class="dual-date-pop" id="departPop" hidden></div></div></div>
@@ -45,7 +47,7 @@
   <div class="search-row"><p class="hint" data-i18n="priceHint">قیمت‌ها پس از اتصال رسمی منابع فروش نمایش داده می‌شوند.</p><button class="search-btn" type="submit" data-i18n="searchBtn">جست‌وجوی پرواز</button></div>
   <div class="notice" id="notice" role="status" aria-live="polite"></div>
 </form></div>
-<section class="content" id="supplier-preview"><div class="container"><div class="booking" style="margin-top:24px"><div class="booking-head"><h2>پیش‌نمایش آخرین پروازهای تأمین‌کننده</h2><button type="button" id="refreshSupplierPreview" class="search-btn" style="width:auto">تازه‌سازی نتایج</button></div><p class="hint">این نتایج از آخرین جست‌وجوی مدیر در علی‌بابا نمایش داده می‌شوند؛ صرفاً برای بررسی هستند و رزرو یا خرید از این بخش انجام نمی‌شود.</p><div id="supplierPreviewStatus" class="notice" role="status">در حال بررسی آخرین نتایج…</div><div id="supplierPreviewCards" class="flight-result-list"></div></div></div></section>
+<section class="content" id="tracking"><div class="container"><div class="booking"><h2>پیگیری درخواست استعلام</h2><p class="hint">پس از ثبت درخواست، کد پیگیری دریافت می‌کنید. پاسخ و قیمت تأییدشده آژانس از این بخش قابل مشاهده است.</p><a class="search-btn" style="display:inline-block;margin-top:12px" href="/my-requests.html">ورود به صفحه پیگیری</a></div></div></section>
 <section class="content" id="services"><div class="container"><h2 class="section-title" data-i18n="servicesTitle">خدمات خنج پرواز</h2><p class="section-sub" data-i18n="servicesSub">همراه شما برای برنامه‌ریزی یک سفر بهتر</p>
   <div class="services">
     <article class="service"><div class="ico">✈️</div><h3 data-i18n="air">بلیط هواپیما</h3><p data-i18n="airDesc">پروازهای داخلی و خارجی</p></article>
@@ -159,48 +161,33 @@ function showFlightResults(notice, data, lang, labels) {
 }
 document.getElementById('flightForm').addEventListener('submit',async e=>{
  e.preventDefault();
+ const form=e.currentTarget,notice=document.getElementById('notice'),button=form.querySelector('button[type="submit"]');
  const origin=document.getElementById('origin').value.trim(),destination=document.getElementById('destination').value.trim();
- const notice=document.getElementById('notice'),lang=language.value,copy=requestText[lang]||requestText.fa;
- const showMessage=message=>{notice.replaceChildren(document.createTextNode(message));notice.classList.add('show')};
- if(origin.localeCompare(destination,undefined,{sensitivity:'base'})===0){showMessage(copy.same);return}
- const trip=document.querySelector('input[name="trip"]:checked').value,departDate=depart.value,returnDate=returnInput.value;
- if(trip==='round'&&(!returnDate||returnDate<=departDate)){showMessage(copy.return);return}
- const labels=searchLabels[lang]||searchLabels.fa;
- const submit=document.querySelector('#flightForm button[type="submit"]');
- let fallbackMessage=labels.unavailable;
- const controller=new AbortController();
- const timeout=window.setTimeout(()=>controller.abort(),10000);
- submit.disabled=true;showMessage(labels.loading);
- try {
-   const response=await fetch('/api/flights/search',{
-     method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},
-     body:JSON.stringify({origin:searchLocation(origin),destination:searchLocation(destination),
-       departureDate:departDate,returnDate:trip==='round'?returnDate:null,tripType:trip,
-       passengers:Number(document.getElementById('passengers').value)}),signal:controller.signal
-   });
-   const data=await response.json().catch(()=>({}));
-   if (response.ok && showFlightResults(notice,data,lang,labels)) return;
-   fallbackMessage=response.status===422?labels.unsupported:response.ok?labels.empty:labels.unavailable;
- } catch { fallbackMessage=labels.network; }
- finally { window.clearTimeout(timeout);submit.disabled=false; }
- const lines=[
-  lang==='en'?'Flight quote request':lang==='ar'?'طلب استعلام عن رحلة':'درخواست استعلام پرواز',
-  (lang==='en'?'From: ':lang==='ar'?'من: ':'مبدأ: ')+origin,
-  (lang==='en'?'To: ':lang==='ar'?'إلى: ':'مقصد: ')+destination,
-  (lang==='en'?'Departure: ':lang==='ar'?'الذهاب: ':'تاریخ رفت: ')+departDate,
-  ...(trip==='round'?[(lang==='en'?'Return: ':lang==='ar'?'العودة: ':'تاریخ برگشت: ')+returnDate]:[]),
-  (lang==='en'?'Passengers: ':lang==='ar'?'المسافرون: ':'مسافران: ')+document.getElementById('passengers').value,
-  lang==='en'?'Please confirm current price and availability.':lang==='ar'?'يرجى تأكيد السعر والتوفر الحاليين.':'لطفاً قیمت و ظرفیت فعلی را تأیید کنید.'
- ];
- notice.replaceChildren();
- const fallback=document.createElement('p');fallback.textContent=fallbackMessage;notice.appendChild(fallback);
- const summary=document.createElement('p');summary.textContent=copy.summary;notice.appendChild(summary);
- const details=document.createElement('textarea');details.readOnly=true;details.rows=Math.min(lines.length+1,8);details.value=lines.join('\\n');details.setAttribute('aria-label',lang==='en'?'Request details':lang==='ar'?'تفاصيل الطلب':'جزئیات درخواست');notice.appendChild(details);
- const button=document.createElement('button');button.type='button';button.textContent=copy.copy;
- button.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(details.value);button.textContent=copy.copied}catch{button.textContent=copy.copyFail;details.focus();details.select()}});
- const whatsapp=document.createElement('a');whatsapp.href='https://wa.me/989199196686?text='+encodeURIComponent(details.value);
- whatsapp.target='_blank';whatsapp.rel='noopener noreferrer';whatsapp.className='request-whatsapp';whatsapp.textContent=copy.whatsapp;
- notice.append(button,whatsapp);notice.classList.add('show');
+ const phone=document.getElementById('phone').value.trim(),trip=document.querySelector('input[name="trip"]:checked').value;
+ const departureDate=document.getElementById('depart').value,returnDate=trip==='round'?document.getElementById('return').value:null;
+ const show=message=>{notice.replaceChildren(document.createTextNode(message));notice.classList.add('show');};
+ if(origin.localeCompare(destination,undefined,{sensitivity:'base'})===0){show('مبدأ و مقصد باید متفاوت باشند.');return;}
+ if(trip==='round'&&(!returnDate||returnDate<=departureDate)){show('تاریخ برگشت باید بعد از تاریخ رفت باشد.');return;}
+ if(!/^09\\d{9}$/.test(phone.replace(/[\\s-]/g,''))){show('شماره موبایل معتبر ایران را وارد کنید.');return;}
+ const body={phone:phone.replace(/[\\s-]/g,''),origin,destination,departureDate,returnDate,
+   passengers:Number(document.getElementById('passengers').value),tripType:trip,
+   routeType:document.getElementById('routeType').value};
+ button.disabled=true;show('در حال ثبت درخواست استعلام…');
+ try{
+  const response=await fetch('/api/quote-requests',{method:'POST',headers:{'content-type':'application/json'},credentials:'same-origin',body:JSON.stringify(body)});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||'ثبت درخواست انجام نشد.');
+  notice.replaceChildren();
+  const title=document.createElement('strong');title.textContent='درخواست شما ثبت شد.';
+  const info=document.createElement('p');info.textContent='کد پیگیری را نگه دارید. قیمت نهایی پس از بررسی و تأیید آژانس نمایش داده می‌شود.';
+  const code=document.createElement('p');code.dir='ltr';code.style.fontWeight='800';code.style.fontSize='20px';code.textContent=data.trackingCode;
+  const copy=document.createElement('button');copy.type='button';copy.textContent='کپی کد پیگیری';copy.onclick=async()=>{try{await navigator.clipboard.writeText(data.trackingCode);copy.textContent='کپی شد';}catch{copy.textContent='کد را یادداشت کنید';}};
+  const link=document.createElement('a');link.href='/my-requests.html';link.className='request-whatsapp';link.textContent='رفتن به صفحه پیگیری';
+  notice.append(title,info,code,copy,link);notice.classList.add('show');
+  form.reset();document.getElementById('depart').value='';document.getElementById('departDisplay').value='';
+  document.getElementById('return').value='';document.getElementById('returnDisplay').value='';
+ }catch(error){show(error.message||'ارتباط با سرور برقرار نشد. لطفاً بعداً دوباره تلاش کنید.');}
+ finally{button.disabled=false;}
 });
 document.getElementById('year').textContent=new Intl.DateTimeFormat('fa-IR',{year:'numeric'}).format(new Date());
 setLanguage('fa');
