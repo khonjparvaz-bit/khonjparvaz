@@ -200,6 +200,7 @@
       logoutButton.hidden = false;
       form.hidden = true;
       document.getElementById('dashboard-preview').hidden = false;
+      if (typeof loadQuoteRequests === 'function') loadQuoteRequests();
     }
 
     async function checkSession() {
