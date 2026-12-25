@@ -186,7 +186,7 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  const quoteReplyRoute = pathName.match(/^\\/api\\/admin\\/quote-requests\\/(\\d+)\\/reply$/);
+  const quoteReplyRoute = pathName.match(/^\/api\/admin\/quote-requests\/(\d+)\/reply$/);
   if (req.method === 'POST' && quoteReplyRoute) {
     if (!quoteStore) return send(res, 503, { error: 'پایگاه داده درخواست‌ها پیکربندی نشده است.' });
     try {
