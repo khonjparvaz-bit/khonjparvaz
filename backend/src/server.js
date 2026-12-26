@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { demoAdapter } = require('./adapters/demo');
+const { createQuoteStore, createMemoryQuoteStore, validateQuoteInput } = require('./quote-requests');
 const { searchAcrossSuppliers } = require('./search');
 const { verifyPassword, rateLimitKey, createSession, getSession, destroySession, parseCookies } = require('./admin-auth');
 const { startSupplierSession, submitSupplierLogin, getOperatorSession, getActiveOperatorSession, inspectOperatorSession, inspectActiveOperatorSession, performOperatorAction, stopOperatorSession, stopActiveOperatorSession, searchAlibabaFlights } = require('./operator-agent');
@@ -91,6 +92,26 @@ function writeOperatorStartLog({ requestId, phase, status, startedAt, supplier }
 }
 
 let latestAlibabaPreview = null;
+const quoteStore = process.env.DATABASE_URL ? createQuoteStore(process.env.DATABASE_URL)
+  : process.env.APP_ENV === 'staging' ? createMemoryQuoteStore() : null;
+const quoteRateAttempts = new Map();
+
+function quoteRateLimit(key, max, windowMs) {
+  const now = Date.now();
+  const entry = quoteRateAttempts.get(key);
+  if (!entry || now >= entry.resetAt) {
+    quoteRateAttempts.set(key, { count: 1, resetAt: now + windowMs });
+    return { allowed: true, retryAfter: Math.ceil(windowMs / 1000) };
+  }
+  entry.count += 1;
+  return { allowed: entry.count <= max, retryAfter: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)) };
+}
+
+function requestIp(req) {
+  const forwarded = req.headers['x-forwarded-for'];
+  return (typeof forwarded === 'string' ? forwarded.split(',')[0].trim() : '') ||
+    req.socket.remoteAddress || 'unknown';
+}
 
 const server = http.createServer(async (req, res) => {
   const pathName = (req.url || '').split('?')[0];
@@ -113,8 +134,81 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && pathName === '/health')
     return send(res, 200, { ok: true, service: 'khonjparvaz-backend' });
 
-  // Read-only, short-lived preview of the latest admin-triggered Alibaba search.
+  // Customer quote requests are stored durably in PostgreSQL. No supplier price or
+  // unapproved quote data is exposed by these public endpoints.
+  if (req.method === 'POST' && pathName === '/api/quote-requests') {
+    if (!quoteStore) return send(res, 503, { error: 'ثبت آنلاین درخواست موقتاً در دسترس نیست.' });
+    try {
+      const body = await readJson(req);
+      const input = validateQuoteInput(body);
+      if (!input) return send(res, 400, { error: 'اطلاعات درخواست استعلام معتبر نیست.' });
+      const ip = requestIp(req);
+      const ipLimit = quoteRateLimit('create:ip:' + ip, 5, 60 * 60 * 1000);
+      const phoneLimit = quoteRateLimit('create:phone:' + input.phone, 5, 60 * 60 * 1000);
+      if (!ipLimit.allowed || !phoneLimit.allowed) {
+        const retryAfter = Math.max(ipLimit.retryAfter, phoneLimit.retryAfter);
+        return send(res, 429, { error: 'تعداد درخواست‌ها بیش از حد مجاز است. کمی بعد دوباره تلاش کنید.' },
+          { 'retry-after': String(retryAfter) });
+      }
+      const created = await quoteStore.create(input);
+      return send(res, 201, { ok: true, trackingCode: created.trackingCode, status: created.status,
+        createdAt: created.created_at });
+    } catch (error) {
+      process.stderr.write(JSON.stringify({ event: 'quote_request_create_failed', name: error.name }) + '\\n');
+      return send(res, 503, { error: 'ثبت درخواست انجام نشد. لطفاً بعداً دوباره تلاش کنید.' });
+    }
+  }
+
+  if (req.method === 'POST' && pathName === '/api/quote-requests/lookup') {
+    if (!quoteStore) return send(res, 503, { error: 'پیگیری درخواست موقتاً در دسترس نیست.' });
+    const limit = quoteRateLimit('lookup:ip:' + requestIp(req), 5, 15 * 60 * 1000);
+    if (!limit.allowed) return send(res, 429, { error: 'تعداد تلاش‌ها بیش از حد مجاز است.' },
+      { 'retry-after': String(limit.retryAfter) });
+    try {
+      const body = await readJson(req);
+      const result = await quoteStore.lookup(body.phone, body.trackingCode);
+      return result
+        ? send(res, 200, { found: true, request: result })
+        : send(res, 404, { found: false, error: 'درخواست با این اطلاعات پیدا نشد.' });
+    } catch (error) {
+      process.stderr.write(JSON.stringify({ event: 'quote_request_lookup_failed', name: error.name }) + '\\n');
+      return send(res, 503, { error: 'پیگیری درخواست انجام نشد. لطفاً بعداً دوباره تلاش کنید.' });
+    }
+  }
+
+  if (req.method === 'GET' && pathName === '/api/admin/quote-requests') {
+    if (!quoteStore) return send(res, 503, { error: 'پایگاه داده درخواست‌ها پیکربندی نشده است.' });
+    try {
+      const status = new URL(req.url, 'http://localhost').searchParams.get('status') || '';
+      return send(res, 200, { requests: await quoteStore.list(status) });
+    } catch (error) {
+      process.stderr.write(JSON.stringify({ event: 'admin_quote_list_failed', name: error.name }) + '\\n');
+      return send(res, 503, { error: 'دریافت درخواست‌ها انجام نشد.' });
+    }
+  }
+
+  const quoteReplyRoute = pathName.match(/^\/api\/admin\/quote-requests\/(\d+)\/reply$/);
+  if (req.method === 'POST' && quoteReplyRoute) {
+    if (!quoteStore) return send(res, 503, { error: 'پایگاه داده درخواست‌ها پیکربندی نشده است.' });
+    try {
+      const body = await readJson(req);
+      const status = body.status;
+      const approvedPriceToman = status === 'answered' ? body.approvedPriceToman : null;
+      const updated = await quoteStore.reply(quoteReplyRoute[1], {
+        status, adminReply: body.adminReply, approvedPriceToman
+      });
+      return updated ? send(res, 200, { ok: true, request: updated })
+        : send(res, 400, { error: 'اطلاعات پاسخ معتبر نیست.' });
+    } catch (error) {
+      process.stderr.write(JSON.stringify({ event: 'admin_quote_reply_failed', name: error.name }) + '\\n');
+      return send(res, 503, { error: 'ثبت پاسخ انجام نشد.' });
+    }
+  }
+
+
+  // Read-only supplier preview is restricted to authenticated admins; never expose it publicly.
   if (req.method === 'GET' && pathName === '/api/flights/preview') {
+    if (!currentAdmin(req).user) return send(res, 401, { error: 'Authentication required.' });
     if (process.env.APP_ENV !== 'staging' || !latestAlibabaPreview ||
         Date.now() - Date.parse(latestAlibabaPreview.searchedAt) > 30 * 60 * 1000) {
       return send(res, 404, { available: false, message: 'هنوز نتیجه زنده تازه‌ای برای نمایش وجود ندارد.' });
