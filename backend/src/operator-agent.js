@@ -1049,7 +1049,8 @@ async function searchAlibabaFlights(query) {
             return rect.width > 0 && rect.height > 0 &&
               style.display !== 'none' && style.visibility !== 'hidden';
           };
-          const candidates = Array.from(document.querySelectorAll(selector)).filter(visible);
+          const domSelector = selector.replace(/:visible/g, '');
+          const candidates = Array.from(document.querySelectorAll(domSelector)).filter(visible);
           const target = candidates.find(el =>
             String(el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim() === expectedLabel);
           if (!target) return false;
