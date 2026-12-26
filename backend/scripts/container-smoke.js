@@ -30,6 +30,8 @@ async function main() {
     const context = await browser.newContext();
     await context.addCookies([{ name: 'kp_admin_session', value: 'smoke-test-session', url: base, httpOnly: true, sameSite: 'Strict' }]);
     const page = await context.newPage();
+    const pageErrors = [];
+    page.on('pageerror', error => pageErrors.push(error.message));
     await page.route('**/api/admin/me', route => route.fulfill({
       status: 200, contentType: 'application/json',
       body: JSON.stringify({ authenticated: true, username: 'khonjparvaz' })
@@ -190,8 +192,13 @@ async function main() {
     // Dispatch the submit event directly: this smoke test verifies the submit handler/API
     // without depending on browser-native constraint validation for the custom date picker.
     await page.locator('#flightForm').evaluate(form => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+    await page.waitForFunction(() => {
+      const text = document.querySelector('#notice')?.textContent || '';
+      return text.includes('درخواست شما ثبت شد') || (text && !text.includes('در حال ثبت درخواست'));
+    }, { timeout: 10000 }).catch(() => {});
+    assert.equal(quoteCreateCount, 1,
+      `quote API was not called; notice=${await page.locator('#notice').innerText()}; pageErrors=${pageErrors.join(' | ')}`);
     await page.waitForFunction(() => document.querySelector('#notice').textContent.includes('درخواست شما ثبت شد'));
-    assert.equal(quoteCreateCount, 1);
     assert.equal(quoteCreateBody.origin, 'تهران');
     assert.equal(quoteCreateBody.destination, 'شیراز');
     assert.equal(quoteCreateBody.phone, '09121234567');
