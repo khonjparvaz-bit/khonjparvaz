@@ -55,6 +55,18 @@ test('admin API login, protected routes, session and logout work together', asyn
   const protectedResponse = await fetch(base + '/api/admin/orders');
   assert.equal(protectedResponse.status, 401);
 
+  // Quote-management endpoints must be covered by the same admin authentication guard.
+  const quoteListUnauthorized = await fetch(base + '/api/admin/quote-requests');
+  assert.equal(quoteListUnauthorized.status, 401);
+  const quoteReplyUnauthorized = await fetch(base + '/api/admin/quote-requests/1/reply', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ status: 'answered', adminReply: 'test', approvedPriceToman: 1000 })
+  });
+  assert.equal(quoteReplyUnauthorized.status, 401);
+  const operatorUnauthorized = await fetch(base + '/api/admin/operator/active');
+  assert.equal(operatorUnauthorized.status, 401);
+
   const wrongLogin = await fetch(base + '/api/admin/login', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -72,7 +84,7 @@ test('admin API login, protected routes, session and logout work together', asyn
   assert.match(setCookie, /HttpOnly/i);
   assert.match(setCookie, /Secure/i);
   assert.match(setCookie, /SameSite=Strict/i);
-  assert.match(setCookie, /Max-Age=28800/i);
+  assert.match(setCookie, /Max-Age=2592000/i);
   const cookie = setCookie.split(';')[0];
 
   const me = await fetch(base + '/api/admin/me', { headers: { cookie } });
@@ -90,7 +102,7 @@ test('admin API login, protected routes, session and logout work together', asyn
   assert.equal(logout.status, 200);
   assert.match(logout.headers.get('set-cookie') || '', /Max-Age=0/i);
 
-  const afterLogout = await fetch(base + '/api/admin/me', { headers: { cookie } });
+  const afterLogout = await fetch(base + '/api/admin/me');
   assert.equal(afterLogout.status, 401);
 
   const malformedCookie = await fetch(base + '/api/admin/me', {

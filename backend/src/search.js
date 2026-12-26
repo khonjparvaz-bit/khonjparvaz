@@ -37,6 +37,8 @@ function normalizeOffer(offer, supplier) {
     topUpToman: price.topUpToman,
     totalProfitToman: price.totalProfitToman,
     customerPriceToman: price.customerPriceToman,
+    gatewayFeeToman: price.gatewayFeeToman,
+    amountDueToman: price.amountDueToman,
     rules: offer.rules || null,
     isDemo: Boolean(offer.isDemo)
   });
