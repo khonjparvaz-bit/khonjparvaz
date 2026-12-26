@@ -61,7 +61,17 @@ test('free in-memory staging store creates, lists, answers, and tracks a quote',
   const created = await store.create(input);
   assert.match(created.trackingCode, /^KP-[A-F0-9]{32}$/);
   assert.equal((await store.list('new')).length, 1);
-  assert.equal((await store.lookup(input.phone, created.trackingCode)).status, 'new');
+  const beforeReply = await store.lookup(input.phone, created.trackingCode);
+  assert.equal(beforeReply.status, 'new');
+  assert.equal(beforeReply.adminReply, null, 'unapproved request never exposes an admin reply');
+  assert.equal(beforeReply.approvedPriceToman, null, 'unapproved request never exposes a price');
+  await store.reply(created.id, {
+    status: 'in_review', adminReply: 'در حال بررسی', approvedPriceToman: null
+  });
+  const inReview = await store.lookup(input.phone, created.trackingCode);
+  assert.equal(inReview.status, 'in_review');
+  assert.equal(inReview.adminReply, null, 'in-review request still hides the reply');
+  assert.equal(inReview.approvedPriceToman, null, 'in-review request still hides the price');
   await store.reply(created.id, {
     status: 'answered', adminReply: 'پرواز تأیید شد.',
     approvedPriceToman: 12500000
