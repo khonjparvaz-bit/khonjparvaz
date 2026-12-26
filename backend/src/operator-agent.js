@@ -1010,80 +1010,117 @@ async function searchAlibabaFlights(query) {
   const findField = (fieldsNow, pattern, excludedIndex) =>
     fieldsNow.find(f => f.visible && !f.disabled && f.domIndex !== excludedIndex && pattern.test(f.text));
   const fillCity = async (field, city, role) => {
-    const suggestionsSelector = '[role="option"]:visible,[role="listbox"] [role="option"]:visible,' +
-      '[class*="suggest"]:visible,[class*="autocomplete"]:visible,[class*="dropdown"]:visible li,' +
-      '[data-value]:visible,[aria-selected="true"]:visible';
     let lastDiagnostics = {};
-    // One bounded self-recovery attempt: clear the field, re-read its live DOM
-    // position, and select the best semantically matching suggestion again.
-    for (let attempt = 0; attempt < 2; attempt++) {
-      let currentField = field;
-      if (attempt > 0) {
-        const fresh = await readFields();
-        const detected = getRouteFields(fresh);
-        currentField = detected[role] || fresh.find(x => x.domIndex === field.domIndex) || field;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      // Always re-detect the input immediately before typing. Alibaba replaces
+      // autocomplete inputs during tab changes and after committing a city.
+      const freshFields = await readFields();
+      const detected = getRouteFields(freshFields);
+      const currentField = detected[role] ||
+        freshFields.find(x => x.domIndex === field.domIndex);
+      if (!currentField || !currentField.visible || currentField.disabled || currentField.readonly) {
+        throw new Error('فیلد ' + role + ' در فرم زنده قابل استفاده نیست؛ جست‌وجو متوقف شد.');
       }
       const input = locatorFor(currentField);
+      await input.waitFor({ state: 'visible', timeout: 5000 });
       await input.fill(city, { timeout: 8000 });
-      await page.waitForTimeout(700 + attempt * 300);
-      const suggestions = supplierFrame.locator(suggestionsSelector);
-      const count = await suggestions.count().catch(() => 0);
+
+      // Prefer the listbox explicitly connected to this input. A page-wide
+      // autocomplete search can accidentally select a stale/hidden option
+      // belonging to another field.
+      const linkage = await input.evaluate(el => ({
+        id: el.id || '',
+        name: el.name || '',
+        controls: (el.getAttribute('aria-controls') || '').split(/\\s+/).filter(Boolean),
+        owns: (el.getAttribute('aria-owns') || '').split(/\\s+/).filter(Boolean),
+        active: el.getAttribute('aria-activedescendant') || '',
+        expanded: el.getAttribute('aria-expanded') || '',
+        role: el.getAttribute('role') || '',
+        value: el.value || ''
+      })).catch(() => ({}));
+      const linkedIds = [...new Set([...(linkage.controls || []), ...(linkage.owns || [])])];
+      let suggestions = null;
+      let scope = 'linked-listbox';
+      for (const id of linkedIds) {
+        const list = supplierFrame.locator('[id=' + JSON.stringify(id) + ']');
+        if (await list.count().catch(() => 0)) {
+          const options = list.locator('[role="option"],li,[data-value]');
+          if (await options.count().catch(() => 0)) { suggestions = options; break; }
+        }
+      }
+      if (!suggestions) {
+        scope = 'visible-role-options-fallback';
+        suggestions = supplierFrame.locator('[role="option"]:visible,[role="listbox"] [role="option"]:visible');
+      }
+
+      // Wait for the suggestion set to appear and stop changing before ranking.
+      let count = 0, previousCount = -1, stable = 0;
+      for (let wait = 0; wait < 16; wait++) {
+        count = await suggestions.count().catch(() => 0);
+        if (count > 0 && count === previousCount) stable++;
+        else stable = 0;
+        if (stable >= 2) break;
+        previousCount = count;
+        await page.waitForTimeout(250);
+      }
       const ranked = [];
-      for (let i = 0; i < Math.min(count, 50); i++) {
+      const optionDiagnostics = [];
+      for (let i = 0; i < Math.min(count, 40); i++) {
         const option = suggestions.nth(i);
-        const label = await option.innerText().catch(() => '');
-        const score = cityMatchScore(label, city);
-        if (score >= 90 && label.length < 180) ranked.push({ option, label, score, index: i });
+        const info = await option.evaluate(el => ({
+          text: (el.innerText || el.textContent || '').replace(/\\s+/g,' ').trim(),
+          tag: el.tagName.toLowerCase(),
+          role: el.getAttribute('role') || '',
+          selected: el.getAttribute('aria-selected') || '',
+          value: el.getAttribute('data-value') || ''
+        })).catch(() => null);
+        if (!info || !info.text || info.text.length > 180) continue;
+        optionDiagnostics.push(info);
+        const score = cityMatchScore(info.text, city);
+        if (score >= 90) ranked.push({ option, label: info.text, score });
       }
       ranked.sort((a,b) => b.score-a.score || a.label.length-b.label.length);
-      let selectedLabel = '';
-      if (ranked.length && (ranked.length === 1 || ranked[0].score > ranked[1].score ||
-          normalizeSupplierText(ranked[0].label) === normalizeSupplierText(ranked[1].label))) {
-        // Click the exact ranked Playwright locator. This preserves Playwright's
-        // visibility and actionability checks and avoids querying a transformed
-        // CSS selector in the page context.
-        const targetOption = ranked[0].option;
-        const clicked = await targetOption.scrollIntoViewIfNeeded({ timeout: 3000 })
-          .then(() => targetOption.click({ timeout: 5000 }))
-          .then(() => true).catch(() => false);
-        if (!clicked) {
-          // A disappearing suggestion is not safe to guess; let the bounded
-          // retry below refresh the form and suggestion list.
-          selectedLabel = '';
-        } else {
-          selectedLabel = normalizeSupplierText(ranked[0].label);
-          await page.waitForTimeout(350);
+
+      let clickedLabel = '';
+      if (ranked.length === 1 || (ranked.length > 1 &&
+          (ranked[0].score > ranked[1].score ||
+           normalizeSupplierText(ranked[0].label) === normalizeSupplierText(ranked[1].label)))) {
+        const target = ranked[0].option;
+        const clicked = await target.scrollIntoViewIfNeeded({ timeout: 3000 })
+          .then(() => target.click({ timeout: 5000 })).then(() => true).catch(() => false);
+        if (clicked) {
+          clickedLabel = normalizeSupplierText(ranked[0].label);
+          await page.waitForTimeout(450);
         }
-      } else {
-        // Keyboard selection is a fallback only when the supplier exposes
-        // one clear active option; never accept an arbitrary first result.
-        const activeOptions = supplierFrame.locator('[role="option"][aria-selected="true"]:visible');
-        if (await activeOptions.count().catch(() => 0) === 1) {
-          const label = await activeOptions.first().innerText().catch(() => '');
-          if (cityMatchScore(label, city) >= 90) {
-            await activeOptions.first().click({ timeout: 5000 });
-            selectedLabel = normalizeSupplierText(label);
-          }
+      } else if (linkage.active) {
+        // Only use the active-descendant when it belongs to the exact requested city.
+        const active = supplierFrame.locator('[id=' + JSON.stringify(linkage.active) + ']');
+        const activeText = await active.innerText().catch(() => '');
+        if (cityMatchScore(activeText, city) >= 90) {
+          await active.click({ timeout: 4000 }).catch(() => {});
+          clickedLabel = normalizeSupplierText(activeText);
         }
       }
-      let selectedValue = normalizeSupplierText(await locatorFor(currentField).inputValue().catch(() => ''));
-      if (cityMatchScore(selectedValue, city) < 90) {
-        await locatorFor(currentField).press('ArrowDown', { timeout: 2500 }).catch(() => {});
-        await locatorFor(currentField).press('Enter', { timeout: 2500 }).catch(() => {});
-        await page.waitForTimeout(350);
-        selectedValue = normalizeSupplierText(await locatorFor(currentField).inputValue().catch(() => ''));
-      }
-      if (cityMatchScore(selectedValue, city) >= 90) return;
-      const visibleOptions = [];
-      for (let i = 0; i < Math.min(count, 10); i++) {
-        visibleOptions.push(normalizeSupplierText(await suggestions.nth(i).innerText().catch(() => '')));
-      }
-      lastDiagnostics = { requested: city, role, field: currentField.text, selected: selectedValue,
-        clickedSuggestion: selectedLabel, suggestions: visibleOptions, attempt: attempt + 1 };
-      if (attempt === 0) await locatorFor(currentField).fill('', { timeout: 3000 }).catch(() => {});
+
+      // The DOM node may have been replaced by the autocomplete commit.
+      // Re-detect by semantic role, never trust the pre-click index.
+      const afterFields = await readFields();
+      const afterField = getRouteFields(afterFields)[role];
+      const selectedValue = normalizeSupplierText(afterField
+        ? await locatorFor(afterField).inputValue().catch(() => '') : '');
+      lastDiagnostics = {
+        requested: city, role, attempt: attempt + 1, scope, linkage,
+        clickedSuggestion: clickedLabel, selected: selectedValue,
+        options: optionDiagnostics.slice(0, 12),
+        currentField: afterField ? { index: afterField.domIndex, id: afterField.id,
+          name: afterField.name, label: afterField.text } : null
+      };
+      if (afterField && cityMatchScore(selectedValue, city) >= 90) return;
+      if (afterField) await locatorFor(afterField).fill('', { timeout: 3000 }).catch(() => {});
+      await page.waitForTimeout(300);
     }
-    throw new Error('ربات نتوانست انتخاب شهر را با اطمینان تأیید کند؛ جست‌وجو برای جلوگیری از مسیر اشتباه متوقف شد. ' +
-      JSON.stringify(lastDiagnostics).slice(0, 1400));
+    throw new Error('انتخاب واقعی شهر در فهرست متصل به فیلد تأیید نشد؛ جست‌وجو متوقف شد. ' +
+      JSON.stringify(lastDiagnostics).slice(0, 2600));
   };
 
   await fillCity(routeFields.origin, query.origin, 'origin');
