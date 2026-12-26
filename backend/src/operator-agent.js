@@ -341,26 +341,45 @@ async function performOperatorAction(id, action) {
         x < 0 || y < 0 || x >= viewport.width || y >= viewport.height) {
       throw new Error('مختصات کلیک خارج از محدوده تصویر است.');
     }
-    const safety = await session.page.evaluate(({ x, y }) => {
-      const hit = document.elementFromPoint(x, y);
-      if (!hit) return null;
-      const control = hit.closest('button,a,input[type="submit"],input[type="button"],[role="button"]') || hit;
-      const label = [control.innerText, control.textContent, control.getAttribute('aria-label'),
-        control.getAttribute('title'), control.value].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim().slice(0, 500);
-      const href = control.getAttribute('href') || '';
-      const formAction = control.form?.getAttribute('action') || '';
-      return { label, href, formAction, tag: control.tagName.toLowerCase(),
-        role: control.getAttribute('role') || '', clickable: control.matches('button,a,input,[role="button"]') ||
-          control.hasAttribute('onclick') || getComputedStyle(control).cursor === 'pointer' };
-    }, { x, y }).catch(() => null);
-    if (!safety || !safety.clickable) throw new Error('در این نقطه دکمه قابل کلیکی پیدا نشد.');
+    // Alibaba can place its acknowledgement dialog inside a same-host iframe.
+    // Inspect the clicked screenshot coordinate in the main page and permitted frames.
+    let safety = null;
+    const expectedHost = new URL(SUPPLIERS[session.supplier].loginUrl).hostname;
+    for (const frame of session.page.frames()) {
+      let localX = x, localY = y;
+      if (frame !== session.page.mainFrame()) {
+        let frameHost = '';
+        try { frameHost = new URL(frame.url()).hostname; } catch {}
+        if (frameHost !== expectedHost) continue;
+        const frameElement = await frame.frameElement().catch(() => null);
+        const frameBox = frameElement ? await frameElement.boundingBox().catch(() => null) : null;
+        if (!frameBox || x < frameBox.x || y < frameBox.y ||
+            x >= frameBox.x + frameBox.width || y >= frameBox.y + frameBox.height) continue;
+        localX = x - frameBox.x;
+        localY = y - frameBox.y;
+      }
+      const found = await frame.evaluate(({ x: pointX, y: pointY }) => {
+        const hit = document.elementFromPoint(pointX, pointY);
+        if (!hit) return null;
+        const control = hit.closest('button,a,input[type="submit"],input[type="button"],[role="button"]') || hit;
+        const label = [control.innerText, control.textContent, control.getAttribute('aria-label'),
+          control.getAttribute('title'), control.value].filter(Boolean).join(' ').replace(/\\s+/g, ' ').trim().slice(0, 500);
+        const href = control.getAttribute('href') || '';
+        const formAction = control.form?.getAttribute('action') || '';
+        return { label, href, formAction, tag: control.tagName.toLowerCase(),
+          role: control.getAttribute('role') || '', clickable: control.matches('button,a,input,[role="button"]') ||
+            control.hasAttribute('onclick') || getComputedStyle(control).cursor === 'pointer' };
+      }, { x: localX, y: localY }).catch(() => null);
+      if (found?.clickable) { safety = { ...found, frameUrl: frame.url() }; break; }
+    }
+    if (!safety) throw new Error('در مختصات انتخاب‌شده دکمه قابل‌کلیک در صفحه یا قاب مجاز پیدا نشد.');
     if (isTransactionAction([safety.label, safety.href, safety.formAction].join(' ')))
       throw new Error('رزرو، خرید، پرداخت، صدور، استرداد و لغو از اپراتور مرورگر مجاز نیستند.');
     if (!isSafeClickLabel(safety.label))
-      throw new Error('کلیک فقط برای ورود، جست‌وجو یا تکمیل تأیید انسانی مجاز است.');
+      throw new Error('متن دکمه شناسایی شد اما برای کلیک مجاز نیست: «' + (safety.label || 'بدون عنوان') + '».');
     for (const destination of [safety.href, safety.formAction].filter(Boolean)) {
-      const resolved = new URL(destination, url.origin);
-      if (resolved.protocol !== 'https:' || resolved.hostname !== url.hostname)
+      const resolved = new URL(destination, safety.frameUrl || url.origin);
+      if (resolved.protocol !== 'https:' || resolved.hostname !== expectedHost)
         throw new Error('ارسال فرم یا انتقال به دامنه دیگر مجاز نیست.');
     }
     await session.page.mouse.click(x, y);
