@@ -168,8 +168,8 @@ document.getElementById('flightForm').addEventListener('submit',async e=>{
  const show=message=>{notice.replaceChildren(document.createTextNode(message));notice.classList.add('show');};
  if(origin.localeCompare(destination,undefined,{sensitivity:'base'})===0){show('مبدأ و مقصد باید متفاوت باشند.');return;}
  if(trip==='round'&&(!returnDate||returnDate<=departureDate)){show('تاریخ برگشت باید بعد از تاریخ رفت باشد.');return;}
- if(!/^09\\d{9}$/.test(phone.replace(/[\\s-]/g,''))){show('شماره موبایل معتبر ایران را وارد کنید.');return;}
- const body={phone:phone.replace(/[\\s-]/g,''),origin,destination,departureDate,returnDate,
+ if(!/^09\d{9}$/.test(phone.replace(/[\s-]/g,''))){show('شماره موبایل معتبر ایران را وارد کنید.');return;}
+ const body={phone:phone.replace(/[\s-]/g,''),origin,destination,departureDate,returnDate,
    passengers:Number(document.getElementById('passengers').value),tripType:trip,
    routeType:document.getElementById('routeType').value};
  button.disabled=true;show('در حال ثبت درخواست استعلام…');
