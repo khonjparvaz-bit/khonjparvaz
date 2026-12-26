@@ -128,9 +128,21 @@ async function startSupplierSession({ supplier }, options = {}) {
   let session;
   try {
     await pruneSessions();
-    if (sessions.size >= MAX_SESSIONS) throw new Error('حداکثر ' + MAX_SESSIONS + ' نشست مرورگر هم‌زمان مجاز است.');
     const config = SUPPLIERS[supplier];
     if (!config) throw new Error('تأمین‌کننده ناشناخته است.');
+
+    // Reuse an existing live supplier session instead of opening a second
+    // browser/context and losing the administrator's authenticated page.
+    const existing = [...sessions.values()].find(item =>
+      item.supplier === supplier && !item.cancelRequested &&
+      item.state !== 'stopped' && item.state !== 'stopping' &&
+      item.browser?.isConnected?.() && item.page && !item.page.isClosed()
+    );
+    if (existing) {
+      return safeStatus(existing);
+    }
+
+    if (sessions.size >= MAX_SESSIONS) throw new Error('حداکثر ' + MAX_SESSIONS + ' نشست مرورگر هم‌زمان مجاز است.');
 
     const id = require('node:crypto').randomUUID();
     session = { id, supplier, browser: null, context: null, page: null, state: 'starting',
