@@ -3,387 +3,219 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>KHONJPARVAZ | آژانس هواپیمایی خنج پرواز</title>
-  <meta name="description" content="آژانس هواپیمایی خنج پرواز - خرید بلیط هواپیما، تور داخلی و خارجی، رزرو هتل و ویزا">
+  <meta name="theme-color" content="#0b1b35">
+  <meta name="description" content="خنج پرواز؛ جست‌وجوی بلیط هواپیما، تور، هتل و خدمات سفر.">
+  <title>خنج پرواز | همراه سفر شما</title>
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-
-    body {
-      font-family: Tahoma, 'Segoe UI', Arial, sans-serif;
-      line-height: 1.7;
-      color: #1a1a2e;
-      background: #f8fafc;
-    }
-
-    a {
-      text-decoration: none;
-      color: inherit;
-    }
-
-    /* Header */
-    header {
-      background: #0f172a;
-      color: #fff;
-      padding: 16px 0;
-      position: sticky;
-      top: 0;
-      z-index: 100;
-      box-shadow: 0 2px 12px rgba(0,0,0,0.15);
-    }
-
-    .container {
-      max-width: 1100px;
-      margin: 0 auto;
-      padding: 0 20px;
-    }
-
-    .header-inner {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
-    }
-
-    .logo {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      font-size: 1.4rem;
-      font-weight: 700;
-      letter-spacing: 1px;
-    }
-
-    .logo img {
-      height: 48px;
-      width: auto;
-      border-radius: 6px;
-      background: #fff;
-      padding: 4px;
-    }
-
-    .logo span {
-      color: #38bdf8;
-    }
-
-    nav {
-      display: flex;
-      gap: 24px;
-      flex-wrap: wrap;
-    }
-
-    nav a {
-      color: #e2e8f0;
-      font-size: 0.95rem;
-      transition: color 0.2s;
-    }
-
-    nav a:hover {
-      color: #38bdf8;
-    }
-
-    /* Hero */
-    .hero {
-      background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
-      color: #fff;
-      padding: 80px 0 90px;
-      text-align: center;
-    }
-
-    .hero h1 {
-      font-size: 2.4rem;
-      margin-bottom: 16px;
-      font-weight: 700;
-    }
-
-    .hero p {
-      font-size: 1.15rem;
-      color: #cbd5e1;
-      max-width: 600px;
-      margin: 0 auto 32px;
-    }
-
-    .hero-btns {
-      display: flex;
-      gap: 14px;
-      justify-content: center;
-      flex-wrap: wrap;
-    }
-
-    .btn {
-      display: inline-block;
-      padding: 12px 28px;
-      border-radius: 8px;
-      font-size: 1rem;
-      font-weight: 600;
-      transition: all 0.2s;
-    }
-
-    .btn-primary {
-      background: #38bdf8;
-      color: #0f172a;
-    }
-
-    .btn-primary:hover {
-      background: #7dd3fc;
-    }
-
-    .btn-outline {
-      border: 2px solid #38bdf8;
-      color: #38bdf8;
-    }
-
-    .btn-outline:hover {
-      background: #38bdf8;
-      color: #0f172a;
-    }
-
-    /* Sections */
-    section {
-      padding: 70px 0;
-    }
-
-    .section-title {
-      text-align: center;
-      font-size: 1.8rem;
-      margin-bottom: 12px;
-      color: #0f172a;
-    }
-
-    .section-subtitle {
-      text-align: center;
-      color: #64748b;
-      margin-bottom: 48px;
-      font-size: 1.05rem;
-    }
-
-    /* Services */
-    .services-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-      gap: 24px;
-    }
-
-    .service-card {
-      background: #fff;
-      border-radius: 12px;
-      padding: 28px 24px;
-      box-shadow: 0 4px 16px rgba(0,0,0,0.06);
-      text-align: center;
-      transition: transform 0.2s, box-shadow 0.2s;
-    }
-
-    .service-card:hover {
-      transform: translateY(-4px);
-      box-shadow: 0 8px 24px rgba(0,0,0,0.1);
-    }
-
-    .service-icon {
-      font-size: 2.4rem;
-      margin-bottom: 14px;
-    }
-
-    .service-card h3 {
-      font-size: 1.15rem;
-      margin-bottom: 8px;
-      color: #0f172a;
-    }
-
-    .service-card p {
-      color: #64748b;
-      font-size: 0.95rem;
-    }
-
-    /* About */
-    .about {
-      background: #fff;
-    }
-
-    .about-content {
-      max-width: 700px;
-      margin: 0 auto;
-      text-align: center;
-      color: #475569;
-      font-size: 1.05rem;
-    }
-
-    /* Contact */
-    .contact-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 28px;
-    }
-
-    .contact-card {
-      background: #fff;
-      border-radius: 12px;
-      padding: 28px;
-      box-shadow: 0 4px 16px rgba(0,0,0,0.06);
-      text-align: center;
-    }
-
-    .contact-card h3 {
-      font-size: 1.1rem;
-      margin-bottom: 12px;
-      color: #0f172a;
-    }
-
-    .contact-card p,
-    .contact-card a {
-      color: #475569;
-      font-size: 1rem;
-      display: block;
-      margin-bottom: 6px;
-    }
-
-    .contact-card a:hover {
-      color: #0284c7;
-    }
-
-    .phone {
-      font-size: 1.15rem !important;
-      font-weight: 600;
-      color: #0f172a !important;
-      direction: ltr;
-      display: inline-block;
-    }
-
-    /* Footer */
-    footer {
-      background: #0f172a;
-      color: #94a3b8;
-      padding: 28px 0;
-      text-align: center;
-      font-size: 0.9rem;
-    }
-
-    footer strong {
-      color: #e2e8f0;
-    }
-
-    @media (max-width: 600px) {
-      .hero h1 {
-        font-size: 1.8rem;
-      }
-      .hero p {
-        font-size: 1rem;
-      }
-      nav {
-        gap: 16px;
-      }
-    }
+    :root{--navy:#0b1b35;--navy2:#142d50;--blue:#36b9ed;--ink:#17263d;--muted:#66758a;--line:#dce5ef;--paper:#f4f7fb;--white:#fff}
+    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font-family:Tahoma,"Segoe UI",Arial,sans-serif;background:var(--paper);color:var(--ink);line-height:1.75}a{text-decoration:none;color:inherit}.container{width:min(1120px,calc(100% - 36px));margin:auto}
+    header{background:var(--navy);color:#fff;position:sticky;top:0;z-index:10;box-shadow:0 5px 22px #07162a25}.nav{min-height:78px;display:flex;align-items:center;justify-content:space-between;gap:22px}.brand{display:flex;align-items:center;gap:12px;font-weight:800;letter-spacing:.5px}.brand img{width:48px;height:48px;object-fit:contain;background:#fff;border-radius:10px;padding:4px}.brand span{color:var(--blue)}nav{display:flex;align-items:center;gap:26px;font-size:14px;color:#dce8f5}nav a:hover{color:var(--blue)}.lang{background:#ffffff12;color:white;border:1px solid #ffffff35;border-radius:9px;padding:8px 10px;font:inherit}
+    .hero{background:radial-gradient(circle at 82% 18%,#28527c 0,transparent 34%),linear-gradient(125deg,var(--navy),var(--navy2));color:#fff;padding:62px 0 105px}.hero-grid{display:grid;grid-template-columns:1fr .85fr;align-items:center;gap:40px}.eyebrow{display:inline-flex;align-items:center;gap:8px;color:#8bdcff;background:#36b9ed18;border:1px solid #36b9ed55;border-radius:30px;padding:5px 13px;font-size:13px}.hero h1{font-size:clamp(29px,4vw,46px);line-height:1.45;margin:18px 0 12px}.hero p{color:#d2dfed;max-width:570px;margin:0;font-size:16px}.hero-art{display:flex;justify-content:center;align-items:center;min-height:210px}.hero-art img{width:min(240px,65%);max-height:230px;object-fit:contain;background:#fff;border-radius:28px;padding:15px;box-shadow:0 20px 60px #0003}
+    .booking-wrap{margin-top:-58px;position:relative;z-index:2}.booking{background:#fff;border:1px solid #e6edf5;border-radius:20px;box-shadow:0 18px 55px #142d5018;padding:26px}.booking-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}.booking h2{margin:0;font-size:21px;color:var(--navy)}.trip-types{display:flex;gap:8px;flex-wrap:wrap}.trip-types label{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:9px;padding:7px 12px;font-size:13px;cursor:pointer}.trip-types input{accent-color:#078cc6}.fields{display:grid;grid-template-columns:1.2fr 1.2fr 1fr 1fr .8fr;gap:12px;margin-top:22px}.field{min-width:0}.field label{display:block;color:var(--muted);font-size:12px;margin:0 0 6px}.field input,.field select{width:100%;height:48px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font:inherit;color:var(--ink);background:#fff;min-width:0}.field input:focus,.field select:focus{outline:2px solid #36b9ed55;border-color:#36b9ed}.field input[type=date]{font-size:13px}.dual-date-picker{position:relative}.dual-date-picker>input[type=text]{cursor:pointer}.dual-date-pop{position:absolute;z-index:30;top:calc(100% + 6px);right:0;width:290px;max-width:90vw;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px #102a4326;padding:12px}.dual-date-pop[hidden]{display:none}.dual-calendar-modes{display:flex;gap:6px;margin-bottom:10px}.dual-calendar-modes button{flex:1;background:#edf3f7;color:#172b4d;border:1px solid var(--line);border-radius:8px;padding:7px;cursor:pointer}.dual-calendar-modes button.active{background:#087e8b;color:#fff}.dual-calendar-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}.dual-calendar-head button,.dual-calendar-days button{border:0;border-radius:8px;padding:7px;cursor:pointer}.dual-calendar-head button{background:#edf3f7;color:#172b4d}.dual-calendar-week,.dual-calendar-days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}.dual-calendar-week{font-size:11px;color:var(--muted);margin-bottom:6px}.dual-calendar-days button{background:#f5f8fb;color:#172b4d}.dual-calendar-days button:disabled{opacity:.25;cursor:not-allowed}.dual-calendar-days button.selected{background:#087e8b;color:#fff}.dual-calendar-hint{display:block;color:var(--muted);font-size:10px;margin-top:8px}.search-row{display:flex;justify-content:flex-end;align-items:center;gap:15px;margin-top:18px}.hint{font-size:12px;color:var(--muted);margin:0}.search-btn{border:0;border-radius:10px;background:var(--blue);color:#05243a;font:inherit;font-weight:800;padding:12px 30px;cursor:pointer}.search-btn:hover{background:#72d4f7}.notice{display:none;margin-top:15px;padding:12px 14px;background:#fff8e8;border:1px solid #f3d89b;color:#755014;border-radius:10px;font-size:13px}.notice.show{display:block}.notice textarea{display:block;width:100%;margin:10px 0;padding:10px;border:1px solid #e1c978;border-radius:8px;background:#fff;color:var(--ink);font:inherit;direction:auto;resize:vertical}.notice button{border:0;border-radius:8px;padding:10px 14px;background:var(--navy);color:#fff;font:inherit;cursor:pointer}.notice .request-whatsapp{display:inline-block;margin:6px;padding:10px 14px;border-radius:8px;background:#128c7e;color:#fff;font-weight:700}
+    section.content{padding:76px 0}.section-title{text-align:center;color:var(--navy);font-size:26px;margin:0 0 8px}.section-sub{text-align:center;color:var(--muted);margin:0 0 34px}.services{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}.service{background:#fff;border:1px solid #e8eef5;border-radius:16px;padding:25px 20px;text-align:center;transition:.2s}.service:hover{transform:translateY(-4px);box-shadow:0 12px 28px #142d5010}.service .ico{font-size:30px}.service h3{margin:10px 0 5px;color:var(--navy);font-size:17px}.service p{margin:0;color:var(--muted);font-size:13px}.about{background:#fff}.about-box{max-width:760px;text-align:center;margin:auto;color:var(--muted)}.contact-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.contact-card{background:#fff;border:1px solid #e8eef5;border-radius:15px;text-align:center;padding:24px}.contact-card h3{margin:0 0 10px;color:var(--navy)}.contact-card p,.contact-card a{display:block;margin:4px 0;color:var(--muted)}.phone{direction:ltr;font-weight:700;color:var(--navy)!important}
+    footer{background:var(--navy);color:#aabbd0;text-align:center;padding:28px 0;font-size:13px}footer img{height:42px;background:#fff;border-radius:8px;padding:4px}footer p{margin:8px 0 0}
+    @media(max-width:850px){.hero-grid{grid-template-columns:1fr}.hero-art{display:none}.fields{grid-template-columns:repeat(2,1fr)}.services{grid-template-columns:repeat(2,1fr)}}@media(max-width:560px){.nav{padding:12px 0;flex-wrap:wrap}.brand img{width:40px;height:40px}nav{order:3;width:100%;justify-content:space-between;gap:10px;font-size:12px}.hero{padding:44px 0 85px}.booking{padding:19px}.fields{grid-template-columns:1fr 1fr}.fields .field:first-child,.fields .field:nth-child(2){grid-column:span 2}.search-row{align-items:stretch;flex-direction:column}.search-btn{width:100%}.services,.contact-grid{grid-template-columns:1fr}.section-title{font-size:23px}}
   </style>
-</head>
+<style>
+.flight-result-list{display:grid;gap:12px;margin-top:14px}.flight-result-card{background:#fff;border:1px solid #dce6ef;border-radius:14px;padding:16px;box-shadow:0 5px 18px #142d5010}.flight-result-card h3{font-size:15px;margin:0 0 10px;color:#102a43}.flight-result-meta{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}.flight-result-meta span{background:#eaf4f6;color:#145b63;border-radius:20px;padding:6px 10px;font-size:12px}.flight-result-card p{font-size:13px;line-height:2;margin:0;color:#425466;white-space:pre-wrap}.preview-warning{font-size:12px;color:#81560a;background:#fff8e6;border:1px solid #f1d48b;border-radius:10px;padding:10px;margin-top:12px}
+</style></head>
 <body>
+<header><div class="container nav">
+  <a class="brand" href="#"><img src="logo.jpeg" alt="لوگوی خنج پرواز"><span>KHONJPARVAZ</span></a>
+  <nav><a href="#flight" data-i18n="flightNav">جست‌وجوی پرواز</a><a href="/my-requests.html">پیگیری</a><a href="#services" data-i18n="servicesNav">خدمات</a><a href="#about" data-i18n="aboutNav">درباره ما</a><a href="#contact" data-i18n="contactNav">تماس</a></nav>
+  <select class="lang" id="language" aria-label="زبان"><option value="fa">فارسی</option><option value="en">English</option><option value="ar">العربية</option></select>
+</div></header>
+<main>
+<section class="hero"><div class="container hero-grid">
+  <div><span class="eyebrow" data-i18n="eyebrow">✦ سفر مطمئن، از همین‌جا</span><h1 data-i18n="headline">سفر بعدی‌ات را با خنج پرواز شروع کن</h1><p data-i18n="intro">جست‌وجوی بلیط هواپیما و خدمات سفر، با پشتیبانی همراه و پاسخ‌گو.</p></div>
+  <div class="hero-art"><img src="logo.jpeg" alt="خنج پرواز"></div>
+</div></section>
+<div class="container booking-wrap" id="flight"><form class="booking" id="flightForm">
+  <div class="booking-head"><h2 data-i18n="bookingTitle">جست‌وجوی بلیط هواپیما</h2><div class="trip-types">
+    <label><input type="radio" name="trip" value="round" checked><span data-i18n="roundTrip">رفت‌وبرگشت</span></label>
+    <label><input type="radio" name="trip" value="one"><span data-i18n="oneWay">یک‌طرفه</span></label>
+  </div></div>
+  <div class="fields">
+    <div class="field"><label for="phone">شماره موبایل</label><input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="0912xxxxxxx" maxlength="14"></div>
+    <div class="field"><label for="routeType">نوع مسیر</label><select id="routeType" name="routeType"><option value="domestic">پرواز داخلی</option><option value="international">پرواز خارجی</option></select></div>
+    <div class="field"><label for="origin" data-i18n="origin">مبدأ</label><input id="origin" name="origin" required placeholder="مثلاً تهران" data-placeholder="originHint"></div>
+    <div class="field"><label for="destination" data-i18n="destination">مقصد</label><input id="destination" name="destination" required placeholder="مثلاً شیراز" data-placeholder="destinationHint"></div>
+    <div class="field"><label for="departDisplay" data-i18n="depart">تاریخ رفت</label><div class="dual-date-picker"><input id="departDisplay" type="text" placeholder="شمسی | میلادی" readonly required><input id="depart" name="depart" type="hidden" required><div class="dual-date-pop" id="departPop" hidden></div></div></div>
+    <div class="field" id="returnField"><label for="returnDisplay" data-i18n="return">تاریخ برگشت</label><div class="dual-date-picker"><input id="returnDisplay" type="text" placeholder="شمسی | میلادی" readonly><input id="return" name="return" type="hidden"><div class="dual-date-pop" id="returnPop" hidden></div></div></div>
+    <div class="field"><label for="passengers" data-i18n="passengers">مسافران</label><select id="passengers" name="passengers"><option value="1">۱</option><option value="2">۲</option><option value="3">۳</option><option value="4">۴</option><option value="5">۵</option><option value="6">۶</option><option value="7">۷</option><option value="8">۸</option><option value="9">۹</option></select></div>
+  </div>
+  <div class="search-row"><p class="hint" data-i18n="priceHint">قیمت‌ها پس از اتصال رسمی منابع فروش نمایش داده می‌شوند.</p><button class="search-btn" type="submit" data-i18n="searchBtn">جست‌وجوی پرواز</button></div>
+  <div class="notice" id="notice" role="status" aria-live="polite"></div>
+</form></div>
+<section class="content" id="tracking"><div class="container"><div class="booking"><h2>پیگیری درخواست استعلام</h2><p class="hint">پس از ثبت درخواست، کد پیگیری دریافت می‌کنید. پاسخ و قیمت تأییدشده آژانس از این بخش قابل مشاهده است.</p><a class="search-btn" style="display:inline-block;margin-top:12px" href="/my-requests.html">ورود به صفحه پیگیری</a></div></div></section>
+<section class="content" id="services"><div class="container"><h2 class="section-title" data-i18n="servicesTitle">خدمات خنج پرواز</h2><p class="section-sub" data-i18n="servicesSub">همراه شما برای برنامه‌ریزی یک سفر بهتر</p>
+  <div class="services">
+    <article class="service"><div class="ico">✈️</div><h3 data-i18n="air">بلیط هواپیما</h3><p data-i18n="airDesc">پروازهای داخلی و خارجی</p></article>
+    <article class="service"><div class="ico">🌍</div><h3 data-i18n="tour">تورهای مسافرتی</h3><p data-i18n="tourDesc">برنامه‌ریزی سفرهای داخلی و خارجی</p></article>
+    <article class="service"><div class="ico">🏨</div><h3 data-i18n="hotel">رزرو هتل</h3><p data-i18n="hotelDesc">اقامت در مقصد دلخواه شما</p></article>
+    <article class="service"><div class="ico">🛂</div><h3 data-i18n="visa">ویزا و خدمات سفر</h3><p data-i18n="visaDesc">راهنمایی خدمات موردنیاز سفر</p></article>
+  </div></div></section>
+<section class="content about" id="about"><div class="container"><h2 class="section-title" data-i18n="aboutTitle">درباره خنج پرواز</h2><p class="section-sub" data-i18n="aboutSub">همراه مطمئن شما در مسیر سفر</p><div class="about-box" data-i18n="aboutText">آژانس هواپیمایی خنج پرواز با هدف ارائه خدمات مسافرتی باکیفیت و پشتیبانی پاسخ‌گو در کنار شماست.</div></div></section>
+<section class="content" id="contact"><div class="container"><h2 class="section-title" data-i18n="contactTitle">تماس با ما</h2><p class="section-sub" data-i18n="contactSub">برای دریافت راهنمایی با ما در ارتباط باشید</p>
+  <div class="contact-grid"><div class="contact-card"><h3 data-i18n="support">پشتیبانی</h3><a class="phone" href="tel:09199196686">0919 919 6686</a><a class="phone" href="tel:07152629404">0715 262 9404</a></div>
+  <div class="contact-card"><h3 data-i18n="address">نشانی</h3><p data-i18n="city">شهرستان خنج</p><p data-i18n="street">خیابان پیروزی، نبش میدان مظلوم خنجی</p></div>
+  <div class="contact-card"><h3 data-i18n="social">شبکه اجتماعی</h3><a href="https://instagram.com/khonjparvaz" target="_blank" rel="noopener">Instagram: @khonjparvaz</a></div></div>
+</div></section>
+</main>
+<footer><div class="container"><img src="logo.jpeg" alt="خنج پرواز"><p>© <span id="year"></span> KHONJPARVAZ — <span data-i18n="rights">همه حقوق محفوظ است</span></p></div></footer>
+<script>
+const translations={
+ fa:{dir:"rtl",flightNav:"جست‌وجوی پرواز",servicesNav:"خدمات",aboutNav:"درباره ما",contactNav:"تماس",eyebrow:"✦ سفر مطمئن، از همین‌جا",headline:"سفر بعدی‌ات را با خنج پرواز شروع کن",intro:"جست‌وجوی بلیط هواپیما و خدمات سفر، با پشتیبانی همراه و پاسخ‌گو.",bookingTitle:"جست‌وجوی بلیط هواپیما",roundTrip:"رفت‌وبرگشت",oneWay:"یک‌طرفه",origin:"مبدأ",destination:"مقصد",depart:"تاریخ رفت",return:"تاریخ برگشت",passengers:"مسافران",originHint:"مثلاً تهران",destinationHint:"مثلاً شیراز",priceHint:"قیمت‌ها پس از اتصال رسمی منابع فروش نمایش داده می‌شوند.",searchBtn:"جست‌وجوی پرواز",servicesTitle:"خدمات خنج پرواز",servicesSub:"همراه شما برای برنامه‌ریزی یک سفر بهتر",air:"بلیط هواپیما",airDesc:"پروازهای داخلی و خارجی",tour:"تورهای مسافرتی",tourDesc:"برنامه‌ریزی سفرهای داخلی و خارجی",hotel:"رزرو هتل",hotelDesc:"اقامت در مقصد دلخواه شما",visa:"ویزا و خدمات سفر",visaDesc:"راهنمایی خدمات موردنیاز سفر",aboutTitle:"درباره خنج پرواز",aboutSub:"همراه مطمئن شما در مسیر سفر",aboutText:"آژانس هواپیمایی خنج پرواز با هدف ارائه خدمات مسافرتی باکیفیت و پشتیبانی پاسخ‌گو در کنار شماست.",contactTitle:"تماس با ما",contactSub:"برای دریافت راهنمایی با ما در ارتباط باشید",support:"پشتیبانی",address:"نشانی",city:"شهرستان خنج",street:"خیابان پیروزی، نبش میدان مظلوم خنجی",social:"شبکه اجتماعی",rights:"همه حقوق محفوظ است",notReady:"فرم جست‌وجو آماده است، اما اتصال زنده به سامانه‌های تأمین‌کننده هنوز راه‌اندازی نشده است. در این مرحله هیچ قیمت یا ظرفیت تأییدشده‌ای در دسترس نیست. برای استعلام با پشتیبانی تماس بگیرید."},
+ en:{dir:"ltr",flightNav:"Flights",servicesNav:"Services",aboutNav:"About",contactNav:"Contact",eyebrow:"✦ Travel with confidence",headline:"Start your next journey with Khonj Parvaz",intro:"Search for flights and travel services with helpful, responsive support.",bookingTitle:"Find a flight",roundTrip:"Round trip",oneWay:"One way",origin:"From",destination:"To",depart:"Departure",return:"Return",passengers:"Passengers",originHint:"e.g. Tehran",destinationHint:"e.g. Shiraz",priceHint:"Prices will appear after official supplier connections are enabled.",searchBtn:"Search flights",servicesTitle:"Our services",servicesSub:"Here to help you plan a better trip",air:"Flight tickets",airDesc:"Domestic and international flights",tour:"Travel tours",tourDesc:"Plan domestic and international trips",hotel:"Hotel booking",hotelDesc:"Stay at your preferred destination",visa:"Visa & travel services",visaDesc:"Guidance for your travel needs",aboutTitle:"About Khonj Parvaz",aboutSub:"Your trusted travel companion",aboutText:"Khonj Parvaz is here to provide quality travel services and responsive customer support.",contactTitle:"Contact us",contactSub:"Get in touch for assistance",support:"Support",address:"Address",city:"Khonj County, Iran",street:"Piroozi Street, corner of Mazloom Khanji Square",social:"Social media",rights:"All rights reserved",notReady:"The search form is ready, but live supplier connections have not been activated yet. No verified prices or availability are currently available. Please contact our support team for a quote."},
+ ar:{dir:"rtl",flightNav:"البحث عن رحلة",servicesNav:"الخدمات",aboutNav:"من نحن",contactNav:"اتصل بنا",eyebrow:"✦ سافر بثقة",headline:"ابدأ رحلتك القادمة مع خنج پرواز",intro:"ابحث عن تذاكر الطيران وخدمات السفر مع دعم متعاون وسريع.",bookingTitle:"البحث عن تذكرة طيران",roundTrip:"ذهاب وعودة",oneWay:"ذهاب فقط",origin:"من",destination:"إلى",depart:"تاريخ الذهاب",return:"تاريخ العودة",passengers:"المسافرون",originHint:"مثال: طهران",destinationHint:"مثال: شيراز",priceHint:"ستظهر الأسعار بعد تفعيل الربط الرسمي مع الموردين.",searchBtn:"ابحث عن الرحلات",servicesTitle:"خدماتنا",servicesSub:"نرافقك لتخطيط رحلة أفضل",air:"تذاكر الطيران",airDesc:"رحلات داخلية ودولية",tour:"الجولات السياحية",tourDesc:"تنظيم الرحلات الداخلية والدولية",hotel:"حجز الفنادق",hotelDesc:"الإقامة في وجهتك المفضلة",visa:"التأشيرات وخدمات السفر",visaDesc:"إرشادات لخدمات السفر",aboutTitle:"عن خنج پرواز",aboutSub:"رفيقك الموثوق في السفر",aboutText:"تقدم وكالة خنج پرواز خدمات سفر عالية الجودة ودعماً سريعاً للعملاء.",contactTitle:"اتصل بنا",contactSub:"تواصل معنا للحصول على المساعدة",support:"الدعم",address:"العنوان",city:"مقاطعة خنج، إيران",street:"شارع بيروزي، عند ساحة مظلوم خانجي",social:"شبكات التواصل",rights:"جميع الحقوق محفوظة",notReady:"نموذج البحث جاهز، لكن الربط المباشر مع الموردين لم يتم تفعيله بعد. لا تتوفر حالياً أسعار أو مقاعد مؤكدة. يرجى التواصل مع الدعم للاستفسار."}
+};
+const language=document.getElementById('language');
+function setLanguage(code){const t=translations[code]||translations.fa;document.documentElement.lang=code;document.documentElement.dir=t.dir;document.querySelectorAll('[data-i18n]').forEach(el=>{const key=el.dataset.i18n;if(t[key])el.textContent=t[key]});document.querySelectorAll('[data-placeholder]').forEach(el=>{const key=el.dataset.placeholder;if(t[key])el.placeholder=t[key]});}
+language.addEventListener('change',e=>setLanguage(e.target.value));
 
-  <!-- Header -->
-  <header>
-    <div class="container header-inner">
-      <a href="#" class="logo">
-        <img src="logo.jpeg" alt="خنج پرواز">
-        <span>KHONJ<span style="color:#38bdf8">PARVAZ</span></span>
-      </a>
-      <nav>
-        <a href="#services">خدمات</a>
-        <a href="#about">درباره ما</a>
-        <a href="#contact">تماس با ما</a>
-      </nav>
-    </div>
-  </header>
+const returnField=document.getElementById('returnField'),returnInput=document.getElementById('return');
+const departDisplay=document.getElementById('departDisplay'),returnDisplay=document.getElementById('returnDisplay');
+const faDigits=value=>String(value).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+const jalaliFormat=new Intl.DateTimeFormat('en-US-u-ca-persian',{year:'numeric',month:'numeric',day:'numeric',timeZone:'UTC'});
+const isoOf=d=>d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0');
+const utcDate=iso=>{const [y,m,d]=iso.split('-').map(Number);return new Date(Date.UTC(y,m-1,d,12))};
+function jalaliParts(d){const p={};jalaliFormat.formatToParts(d).forEach(x=>{if(x.type!=='literal')p[x.type]=Number(x.value)});return {y:p.year,m:p.month,d:p.day}}
+function gregorianParts(d){return {y:d.getUTCFullYear(),m:d.getUTCMonth()+1}}
+const jalaliMonths=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
+function dualLabel(iso){if(!iso)return '';const p=jalaliParts(utcDate(iso));return faDigits(p.y+'/'+String(p.m).padStart(2,'0')+'/'+String(p.d).padStart(2,'0'))+'  |  '+iso.replaceAll('-','/')}
+function jalaliDays(y,m){const out=[],base=Date.UTC(y+621,0,1,12);for(let i=-100;i<800;i++){const d=new Date(base+i*86400000),p=jalaliParts(d);if(p.y===y&&p.m===m)out.push({iso:isoOf(d),day:p.d,offset:(d.getUTCDay()+1)%7})}return out}
+function monthShift(y,m,n){const v=y*12+m-1+n;return {y:Math.floor(v/12),m:(v%12+12)%12+1}}
+function calendarPicker(display,input,pop,minDate){
+ let mode='jalali',view=jalaliParts(new Date());
+ const close=()=>pop.hidden=true;
+ const render=()=>{
+  pop.replaceChildren();
+  const tabs=document.createElement('div');tabs.className='dual-calendar-modes';
+  [['jalali','شمسی'],['gregorian','میلادی']].forEach(([v,label])=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.className=mode===v?'active':'';b.onclick=event=>{event.stopPropagation();mode=v;view=input.value?(mode==='jalali'?jalaliParts(utcDate(input.value)):gregorianParts(utcDate(input.value))):(mode==='jalali'?jalaliParts(new Date()):gregorianParts(new Date()));render()};tabs.append(b)});pop.append(tabs);
+  const head=document.createElement('div');head.className='dual-calendar-head';
+  const prev=document.createElement('button');prev.type='button';prev.textContent='ماه قبل';
+  const title=document.createElement('b');title.textContent=mode==='jalali'?jalaliMonths[view.m-1]+' '+faDigits(view.y):new Intl.DateTimeFormat('fa-IR',{calendar:'gregory',month:'long',year:'numeric'}).format(new Date(Date.UTC(view.y,view.m-1,15,12)));
+  const next=document.createElement('button');next.type='button';next.textContent='ماه بعد';
+  prev.onclick=event=>{event.stopPropagation();view=monthShift(view.y,view.m,-1);render()};next.onclick=event=>{event.stopPropagation();view=monthShift(view.y,view.m,1);render()};
+  head.append(prev,title,next);pop.append(head);
+  const week=document.createElement('div');week.className='dual-calendar-week';
+  (mode==='jalali'?['ش','ی','د','س','چ','پ','ج']:['ی','د','س','چ','پ','ج','ش']).forEach(x=>{const e=document.createElement('span');e.textContent=x;week.append(e)});pop.append(week);
+  let days,offset;
+  if(mode==='jalali'){days=jalaliDays(view.y,view.m);offset=days[0]?.offset||0}
+  else {const count=new Date(Date.UTC(view.y,view.m,0,12)).getUTCDate();days=Array.from({length:count},(_,i)=>{const d=new Date(Date.UTC(view.y,view.m-1,i+1,12));return {iso:isoOf(d),day:i+1}});offset=(new Date(Date.UTC(view.y,view.m-1,1,12)).getUTCDay()+6)%7}
+  const grid=document.createElement('div');grid.className='dual-calendar-days';
+  for(let i=0;i<offset;i++)grid.append(document.createElement('span'));
+  days.forEach(x=>{const b=document.createElement('button');b.type='button';b.textContent=mode==='jalali'?faDigits(x.day):x.day;b.disabled=x.iso<minDate();if(x.iso===input.value)b.className='selected';b.onclick=()=>{input.value=x.iso;display.value=dualLabel(x.iso);input.dispatchEvent(new Event('change',{bubbles:true}));close()};grid.append(b)});pop.append(grid);
+  const hint=document.createElement('small');hint.className='dual-calendar-hint';hint.textContent='تاریخ شمسی و میلادی کنار هم نمایش داده می‌شوند؛ تاریخ ثبت‌شده برای جست‌وجو میلادی است.';pop.append(hint);
+ };
+ display.addEventListener('click',()=>{view=input.value?(mode==='jalali'?jalaliParts(utcDate(input.value)):gregorianParts(utcDate(input.value))):(mode==='jalali'?jalaliParts(new Date()):gregorianParts(new Date()));render();pop.hidden=!pop.hidden});
+ document.addEventListener('click',e=>{if(!pop.parentElement.contains(e.target))close()});
+ return ()=>{if(!pop.hidden)render()};
+}
 
-  <!-- Hero -->
-  <section class="hero">
-    <div class="container">
-      <img src="logo.jpeg" alt="خنج پرواز" style="height: 110px; width: auto; margin-bottom: 24px; background: #fff; border-radius: 12px; padding: 8px;">
-      <h1>آژانس هواپیمایی خنج پرواز</h1>
-      <p>بلیط هواپیما، تور داخلی و خارجی، رزرو هتل و اخذ ویزا با بهترین قیمت و پشتیبانی سریع</p>
-      <div class="hero-btns">
-        <a href="#contact" class="btn btn-primary">تماس با پشتیبانی</a>
-        <a href="https://instagram.com/khonjparvaz" target="_blank" rel="noopener" class="btn btn-outline">اینستاگرام ما</a>
-      </div>
-    </div>
-  </section>
-
-  <!-- Services -->
-  <section id="services">
-    <div class="container">
-      <h2 class="section-title">خدمات ما</h2>
-      <p class="section-subtitle">همه چیز برای یک سفر راحت و مطمئن</p>
-      <div class="services-grid">
-        <div class="service-card">
-          <div class="service-icon">✈️</div>
-          <h3>بلیط هواپیما</h3>
-          <p>بلیط داخلی و خارجی با بهترین نرخ روز</p>
-        </div>
-        <div class="service-card">
-          <div class="service-icon">🌍</div>
-          <h3>تور داخلی و خارجی</h3>
-          <p>تورهای متنوع با اقامت و گشت کامل</p>
-        </div>
-        <div class="service-card">
-          <div class="service-icon">🏨</div>
-          <h3>رزرو هتل</h3>
-          <p>رزرو هتل در ایران و خارج از کشور</p>
-        </div>
-        <div class="service-card">
-          <div class="service-icon">🛂</div>
-          <h3>ویزا و اقامت</h3>
-          <p>اخذ ویزا و خدمات اقامتی</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- About -->
-  <section id="about" class="about">
-    <div class="container">
-      <h2 class="section-title">درباره KHONJPARVAZ</h2>
-      <p class="section-subtitle">همراه مطمئن شما در مسیر سفر</p>
-      <div class="about-content">
-        <p>
-          آژانس هواپیمایی <strong>خنج پرواز</strong> با هدف ارائه خدمات مسافرتی با کیفیت و قیمت مناسب فعالیت می‌کند.
-          ما بلیط هواپیما، تور، هتل و ویزا را با پشتیبانی سریع و پاسخگو در اختیار شما قرار می‌دهیم.
-        </p>
-      </div>
-    </div>
-  </section>
-
-  <!-- Contact -->
-  <section id="contact">
-    <div class="container">
-      <h2 class="section-title">تماس با ما</h2>
-      <p class="section-subtitle">آماده پاسخگویی به شما هستیم</p>
-      <div class="contact-grid">
-        <div class="contact-card">
-          <h3>پشتیبانی</h3>
-          <a href="tel:09199196686" class="phone">0919 919 6686</a>
-          <a href="tel:07152629404" class="phone">0715 262 9404</a>
-        </div>
-        <div class="contact-card">
-          <h3>آدرس</h3>
-          <p>شهرستان خنج</p>
-          <p>خیابان پیروزی، نبش میدان مظلوم خنجی</p>
-        </div>
-        <div class="contact-card">
-          <h3>شبکه‌های اجتماعی</h3>
-          <a href="https://instagram.com/khonjparvaz" target="_blank" rel="noopener">اینستاگرام: @khonjparvaz</a>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Footer -->
-  <footer>
-    <div class="container">
-      <img src="logo.jpeg" alt="خنج پرواز" style="height: 50px; width: auto; margin-bottom: 12px; background: #fff; border-radius: 8px; padding: 4px;">
-      <p>© ۱۴۰۴ <strong>KHONJPARVAZ</strong> — آژانس هواپیمایی خنج پرواز</p>
-      <p style="margin-top:6px;">همه حقوق محفوظ است</p>
-    </div>
-  </footer>
-
-</body>
-</html>
+document.querySelectorAll('input[name="trip"]').forEach(r=>r.addEventListener('change',()=>{const one=r.value==='one'&&r.checked; if(one){returnField.style.display='none';returnInput.required=false;returnInput.value=''}else if(r.checked){returnField.style.display='block';returnInput.required=true}}));
+const depart=document.getElementById('depart'),today=new Date();const localToday=new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);depart.min=localToday;returnInput.min=localToday;
+const refreshReturnPicker=calendarPicker(returnDisplay,returnInput,document.getElementById('returnPop'),()=>depart.value||localToday);
+calendarPicker(departDisplay,depart,document.getElementById('departPop'),()=>localToday);
+depart.value=localToday;departDisplay.value=dualLabel(localToday);
+depart.addEventListener('change',()=>{returnInput.min=depart.value;if(returnInput.value&&returnInput.value<depart.value){returnInput.value='';returnDisplay.value=''}refreshReturnPicker()});
+const requestText={
+ fa:{same:"مبدأ و مقصد نمی‌توانند یکسان باشند.",return:"تاریخ برگشت باید بعد از تاریخ رفت باشد.",summary:"درخواست استعلام شما آماده است. قیمت و ظرفیت پس از بررسی آژانس اعلام می‌شود.",copy:"کپی خلاصه درخواست",copied:"خلاصه درخواست کپی شد.",copyFail:"امکان کپی خودکار نیست؛ متن را انتخاب و کپی کنید.",whatsapp:"بازکردن درخواست در واتساپ"},
+ en:{same:"Origin and destination must be different.",return:"Return date must be after departure.",summary:"Your quote request is ready. The agency will confirm price and availability.",copy:"Copy request summary",copied:"Request summary copied.",copyFail:"Automatic copy is unavailable; select and copy the text.",whatsapp:"Open request in WhatsApp"},
+ ar:{same:"يجب أن يكون مكان المغادرة مختلفاً عن الوصول.",return:"يجب أن يكون تاريخ العودة بعد الذهاب.",summary:"طلب الاستعلام جاهز. ستؤكد الوكالة السعر والتوفر.",copy:"نسخ ملخص الطلب",copied:"تم نسخ ملخص الطلب.",copyFail:"النسخ التلقائي غير متاح؛ حدد النص وانسخه.",whatsapp:"فتح الطلب في واتساب"}
+};
+const searchLabels = {
+ fa:{loading:'در حال جست‌وجو…',unavailable:'جست‌وجوی زنده هنوز فعال نیست. می‌توانید درخواست استعلام را برای پشتیبانی بفرستید.',network:'ارتباط با جست‌وجو برقرار نشد. می‌توانید از پشتیبانی استعلام بگیرید.',empty:'نتیجه‌ای برای این جست‌وجو پیدا نشد.',demo:'داده آزمایشی؛ قیمت و ظرفیت واقعی نیست و امکان خرید ندارد.',price:'قیمت',fee:'کارمزد درگاه',total:'مبلغ نهایی',unsupported:'جست‌وجوی این نوع سفر هنوز فعال نیست.'},
+ en:{loading:'Searching…',unavailable:'Live search is not available yet. You can request a quote from support.',network:'Search could not be reached. You can request a quote from support.',empty:'No results found for this search.',demo:'Test data only; prices and availability are not real and cannot be booked.',price:'Price',fee:'Gateway fee',total:'Total',unsupported:'This trip type is not available yet.'},
+ ar:{loading:'جارٍ البحث…',unavailable:'البحث المباشر غير متاح بعد. يمكنك طلب استعلام من الدعم.',network:'تعذر الاتصال بالبحث. يمكنك طلب استعلام من الدعم.',empty:'لم نعثر على نتائج لهذا البحث.',demo:'بيانات تجريبية فقط؛ الأسعار والتوفر غير حقيقيين ولا يمكن الحجز.',price:'السعر',fee:'رسوم الدفع',total:'الإجمالي',unsupported:'هذا النوع من الرحلات غير متاح بعد.'}
+};
+function searchLocation(value) {
+ const normalized=value.normalize('NFKC').trim().toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک');
+ const aliases={'تهران':'THR','tehran':'THR','طهران':'THR','شیراز':'SYZ','shiraz':'SYZ','شيراز':'SYZ'};
+ return aliases[normalized] || (/^[a-z]{3}$/i.test(normalized) ? normalized.toUpperCase() : value.trim());
+}
+function showFlightResults(notice, data, lang, labels) {
+ if (!Array.isArray(data.results) || !data.results.length) return false;
+ if (data.dataMode !== 'demo' && data.dataMode !== 'supplier') return false;
+ if (data.results.some(item => !item || !Number.isSafeInteger(item.customerPriceToman) ||
+     item.customerPriceToman < 0 || !Number.isSafeInteger(item.gatewayFeeToman) || item.gatewayFeeToman < 0 ||
+     !Number.isSafeInteger(item.amountDueToman) || item.amountDueToman < 0)) return false;
+ const demo=data.dataMode==='demo' || data.results.some(item=>item.isDemo);
+ const number=new Intl.NumberFormat(lang==='fa'?'fa-IR':lang==='ar'?'ar':'en');
+ const unit=lang==='fa'?'تومان':lang==='ar'?'تومان':'toman';
+ notice.replaceChildren();
+ if (demo) {
+   const warning=document.createElement('strong');warning.textContent=labels.demo;notice.appendChild(warning);
+ }
+ const list=document.createElement('ul');
+ for (const item of data.results) {
+   const row=document.createElement('li');
+   const details=[item.airline || '',item.origin || '',item.destination || '',item.departureAt || '',
+     labels.price+': '+number.format(item.customerPriceToman)+' '+unit,
+     labels.fee+': '+number.format(item.gatewayFeeToman)+' '+unit,
+     labels.total+': '+number.format(item.amountDueToman)+' '+unit];
+   if (typeof item.rules==='string') details.push(item.rules);
+   row.textContent=details.filter(Boolean).join(' · ');list.appendChild(row);
+ }
+ notice.appendChild(list);notice.classList.add('show');return true;
+}
+document.getElementById('flightForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const form=e.currentTarget,notice=document.getElementById('notice'),button=form.querySelector('button[type="submit"]');
+ const origin=document.getElementById('origin').value.trim(),destination=document.getElementById('destination').value.trim();
+ const phone=document.getElementById('phone').value.trim(),trip=document.querySelector('input[name="trip"]:checked').value;
+ const departureDate=document.getElementById('depart').value,returnDate=trip==='round'?document.getElementById('return').value:null;
+ const show=message=>{notice.replaceChildren(document.createTextNode(message));notice.classList.add('show');};
+ if(origin.localeCompare(destination,undefined,{sensitivity:'base'})===0){show('مبدأ و مقصد باید متفاوت باشند.');return;}
+ if(trip==='round'&&(!returnDate||returnDate<=departureDate)){show('تاریخ برگشت باید بعد از تاریخ رفت باشد.');return;}
+ if(!/^09\d{9}$/.test(phone.replace(/[\s-]/g,''))){show('شماره موبایل معتبر ایران را وارد کنید.');return;}
+ const body={phone:phone.replace(/[\s-]/g,''),origin,destination,departureDate,returnDate,
+   passengers:Number(document.getElementById('passengers').value),tripType:trip,
+   routeType:document.getElementById('routeType').value};
+ button.disabled=true;show('در حال ثبت درخواست استعلام…');
+ try{
+  const response=await fetch('/api/quote-requests',{method:'POST',headers:{'content-type':'application/json'},credentials:'same-origin',body:JSON.stringify(body)});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||'ثبت درخواست انجام نشد.');
+  notice.replaceChildren();
+  const title=document.createElement('strong');title.textContent='درخواست شما ثبت شد.';
+  const info=document.createElement('p');info.textContent='کد پیگیری را نگه دارید. قیمت نهایی پس از بررسی و تأیید آژانس نمایش داده می‌شود.';
+  const code=document.createElement('p');code.dir='ltr';code.style.fontWeight='800';code.style.fontSize='20px';code.textContent=data.trackingCode;
+  const copy=document.createElement('button');copy.type='button';copy.textContent='کپی کد پیگیری';copy.onclick=async()=>{try{await navigator.clipboard.writeText(data.trackingCode);copy.textContent='کپی شد';}catch{copy.textContent='کد را یادداشت کنید';}};
+  const link=document.createElement('a');link.href='/my-requests.html';link.className='request-whatsapp';link.textContent='رفتن به صفحه پیگیری';
+  notice.append(title,info,code,copy,link);notice.classList.add('show');
+  form.reset();document.getElementById('depart').value='';document.getElementById('departDisplay').value='';
+  document.getElementById('return').value='';document.getElementById('returnDisplay').value='';
+ }catch(error){show(error.message||'ارتباط با سرور برقرار نشد. لطفاً بعداً دوباره تلاش کنید.');}
+ finally{button.disabled=false;}
+});
+document.getElementById('year').textContent=new Intl.DateTimeFormat('fa-IR',{year:'numeric'}).format(new Date());
+setLanguage('fa');
+async function loadSupplierPreview(){
+ const status=document.getElementById('supplierPreviewStatus'),cards=document.getElementById('supplierPreviewCards');
+ if(!status||!cards)return;
+ status.textContent='در حال دریافت آخرین نتیجه ثبت‌شده…';cards.replaceChildren();
+ try{
+  const response=await fetch('/api/flights/preview',{cache:'no-store'}),data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.available){status.textContent=data.message||'هنوز نتیجه زنده‌ای برای نمایش وجود ندارد. ابتدا مدیر باید از پنل، جست‌وجوی علی‌بابا را اجرا کند.';return;}
+  const number=new Intl.NumberFormat('fa-IR');
+  status.textContent='مسیر: '+data.origin+' ← '+data.destination+' | تاریخ: '+data.departureDate+' | مسافران: '+number.format(data.passengers)+' | زمان جست‌وجو: '+new Date(data.searchedAt).toLocaleString('fa-IR');
+  (data.resultBlocks||[]).forEach((raw,index)=>{
+   const clean=String(raw||'').replace(/\\\\n/g,' ').replace(/\\s+/g,' ').trim();
+   const card=document.createElement('article');card.className='flight-result-card';
+   const title=document.createElement('h3');title.textContent='گزینه '+number.format(index+1)+' · '+(clean.slice(0,90)||'پرواز تأمین‌کننده');card.appendChild(title);
+   const meta=document.createElement('div');meta.className='flight-result-meta';
+   const times=[...new Set(clean.match(/[0-9۰-۹٠-٩]{1,2}:[0-9۰-۹٠-٩]{2}/g)||[])];
+   if(times.length){const el=document.createElement('span');el.textContent='ساعت‌ها: '+times.join(' ← ');meta.appendChild(el);}
+   const prices=[...clean.matchAll(/([0-9۰-۹٠-٩,٬،]{5,})\\s*(تومان|ریال|rial|irr)/gi)].map(m=>m[1]+' '+m[2]);
+   if(prices.length){const el=document.createElement('span');el.textContent='مبالغ درج‌شده در منبع: '+[...new Set(prices)].join(' | ');meta.appendChild(el);}
+   if(meta.childNodes.length)card.appendChild(meta);
+   const details=document.createElement('p');details.textContent=clean;card.appendChild(details);cards.appendChild(card);
+  });
+  const warning=document.createElement('div');warning.className='preview-warning';warning.textContent='قیمت و ظرفیت ممکن است تغییر کرده باشد. این پیش‌نمایش پیشنهاد قطعی فروش یا امکان خرید نیست؛ تأیید نهایی فقط توسط آژانس انجام می‌شود.';cards.appendChild(warning);
+ }catch{status.textContent='ارتباط با سرور برای دریافت پیش‌نمایش برقرار نشد.';}
+}
+document.getElementById('refreshSupplierPreview')?.addEventListener('click',loadSupplierPreview);
+loadSupplierPreview();
+</script>
+</body></html>

@@ -1,0 +1,17 @@
+{
+  "name": "khonjparvaz-search-core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Backend search and pricing core for Khonj Parvaz",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "playwright": "^1.56.1",
+    "pg": "^8.16.3"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

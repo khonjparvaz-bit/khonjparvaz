@@ -1,0 +1,863 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102a43">
+  <title>پنل مدیریت | خنج پرواز</title>
+  <style>
+    :root{font-family:Tahoma,Arial,sans-serif;color:#172b4d;background:#f3f6fa;font-synthesis:none}
+    *{box-sizing:border-box}body{margin:0}button,input{font:inherit}
+    .top{background:#102a43;color:#fff;padding:22px max(20px,calc((100% - 1180px)/2));display:flex;align-items:center;justify-content:space-between;gap:16px}
+    .brand{font-size:21px;font-weight:800}.sub{color:#c6d5e3;font-size:12px;margin-top:6px}
+    .tag{border:1px solid #7891a8;border-radius:20px;padding:7px 12px;font-size:12px}
+    main{max-width:1180px;margin:28px auto;padding:0 18px}
+    .notice{background:#fff8e6;border:1px solid #f1d48b;color:#775514;border-radius:12px;padding:14px 16px;line-height:1.9;font-size:13px;margin-bottom:20px}
+    .layout{display:grid;grid-template-columns:300px 1fr;gap:20px;align-items:start}
+    .card{background:white;border:1px solid #e4eaf1;border-radius:16px;padding:22px;box-shadow:0 5px 20px #17324d0a}
+    h1{font-size:21px;margin:0 0 8px}h2{font-size:16px;margin:0 0 18px}.muted{color:#718096;font-size:13px;line-height:1.8}
+    label{display:block;font-size:13px;margin:18px 0 8px}input{width:100%;padding:13px;border:1px solid #d5dee8;border-radius:9px;background:#fff}
+    button{border:0;border-radius:9px;padding:13px 16px;background:#087e8b;color:white;font-weight:700;width:100%;margin-top:16px;cursor:pointer}
+    button:disabled{opacity:.55;cursor:not-allowed}.msg{font-size:12px;color:#8a5b12;line-height:1.8;margin-top:12px}
+    .preview-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+    .demo{background:#fff1d6;color:#81560a;padding:6px 10px;border-radius:20px;font-size:11px}
+    .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+    .stat{background:#f8fafc;border:1px solid #e8edf3;border-radius:12px;padding:15px}
+    .stat small{color:#718096}.stat strong{display:block;font-size:21px;margin-top:12px}
+    .sections{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+    .tile{border:1px solid #e5ebf2;border-radius:12px;padding:16px}.tile b{display:block;margin-bottom:8px}.tile span{font-size:12px;color:#718096;line-height:1.8}
+    .operator{margin-top:18px;border:1px solid #dce6ef;border-radius:14px;padding:18px;background:#fbfdff}
+    .operator-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+    .operator input,.operator select{width:100%;padding:11px;border:1px solid #d5dee8;border-radius:8px;background:#fff}
+    .jalali-picker{position:relative}.jalali-picker>input[type=text]{cursor:pointer;background:#fff}
+    .jalali-pop{position:absolute;z-index:40;top:calc(100% + 6px);right:0;width:min(320px,calc(100vw - 32px));max-width:calc(100vw - 32px);min-width:0;background:#fff;border:1px solid #d5dee8;border-radius:12px;box-shadow:0 12px 32px #102a4326;padding:12px;overflow:visible}.jalali-pop[hidden]{display:none}
+    .calendar-modes{display:flex;gap:6px;margin-bottom:10px}.calendar-modes button{flex:1;background:#edf3f7;color:#172b4d;border:1px solid #d5dee8;border-radius:8px;padding:7px}.calendar-modes button.active{background:#087e8b;color:#fff;border-color:#087e8b}.calendar-hint{display:block;color:#718096;font-size:10px;line-height:1.7;margin-top:8px}
+    .jalali-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}.jalali-head button,.jalali-days button{width:auto;margin:0;padding:8px;border-radius:8px}.jalali-head button{background:#edf3f7;color:#172b4d}
+    .jalali-week,.jalali-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;width:100%;min-width:0;direction:rtl}.jalali-week>span,.jalali-days>*{display:block;min-width:0;max-width:100%;justify-self:stretch}.jalali-week{font-size:11px;color:#718096;margin-bottom:6px}.jalali-days button{display:block;width:100%;min-width:0;max-width:100%;justify-self:stretch;margin:0;padding:7px 0;box-sizing:border-box;overflow:hidden;background:#f5f8fb;color:#172b4d;font-weight:500;aspect-ratio:1/1}.jalali-days button:disabled{opacity:.25;cursor:not-allowed}.jalali-days button.selected{background:#087e8b;color:#fff}
+    .airport-field{position:relative}
+    .airport-suggestions{position:absolute;z-index:20;top:100%;right:0;left:0;max-height:230px;overflow:auto;background:#fff;border:1px solid #cbd5e1;border-radius:9px;box-shadow:0 8px 24px #102a4320}
+    .airport-suggestions button{display:block;width:100%;margin:0;padding:10px 12px;text-align:right;background:#fff;color:#172b4d;border-radius:0;font-weight:400;border-bottom:1px solid #edf1f5}
+    .airport-suggestions button[aria-selected="true"],.airport-suggestions button:hover{background:#eaf4f6}
+    .airport-suggestions small{display:inline;color:#718096;margin-right:6px}
+    .operator button{width:auto;margin:8px 0 0;padding:10px 14px}
+    .operator .secondary{background:#52677d}.operator .danger{background:#a33b3b}
+    .operator-output{margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .operator-output pre{white-space:pre-wrap;max-height:240px;overflow:auto;background:#f2f5f8;padding:12px;border-radius:8px;font-size:12px;line-height:1.8}
+    .flight-result-list{display:grid;gap:10px;margin-top:12px}.flight-result-card{background:#fff;border:1px solid #dce6ef;border-radius:12px;padding:14px;box-shadow:0 3px 12px #17324d0a}.flight-result-card h3{font-size:14px;margin:0 0 9px}.flight-result-meta{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:9px}.flight-result-meta span{background:#eaf4f6;color:#145b63;border-radius:20px;padding:5px 9px;font-size:12px}.flight-result-card p{font-size:12px;line-height:1.9;margin:0;color:#425466;white-space:pre-wrap}
+    .operator-output img{max-width:100%;border:1px solid #dce4ec;border-radius:8px}
+    .admin-brand{display:flex;align-items:center;gap:14px}.admin-brand-logo{width:62px;height:62px;object-fit:contain;background:#fff;border-radius:14px;padding:5px;box-shadow:0 5px 18px #0002}
+    .alibaba-results-shell{margin-top:18px;background:linear-gradient(180deg,#f7fbff,#fff);border:1px solid #d8e5f0;border-radius:18px;padding:18px;box-shadow:0 8px 26px #17324d0d}
+    .alibaba-results-heading{display:flex;align-items:center;gap:13px;padding-bottom:14px;border-bottom:1px solid #e6edf4}
+    .alibaba-results-heading img{width:54px;height:54px;object-fit:contain;background:#fff;border:1px solid #e3eaf1;border-radius:13px;padding:5px}
+    .alibaba-results-heading strong{display:block;font-size:17px;color:#102a43}.alibaba-results-heading small{display:block;color:#718096;font-size:12px;margin-top:4px}
+    .flight-result-list{display:grid;grid-template-columns:1fr;gap:14px;margin-top:16px}
+    .flight-result-card{position:relative;background:#fff;border:1px solid #d9e4ee;border-radius:16px;padding:18px;box-shadow:0 5px 18px #17324d0d;overflow:hidden}
+    .flight-result-card:before{content:"";position:absolute;inset:0 0 auto;height:4px;background:linear-gradient(90deg,#087e8b,#36b9ed)}
+    .flight-result-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+    .flight-result-brand{display:flex;align-items:center;gap:9px;color:#102a43;font-weight:800}.flight-result-brand img{width:34px;height:34px;object-fit:contain;background:#fff;border:1px solid #e6edf3;border-radius:9px;padding:3px}
+    .flight-result-number{font-size:11px;color:#62748a;background:#f1f5f9;border-radius:20px;padding:5px 10px}
+    .flight-route-line{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:15px 12px;background:#f7fafc;border:1px solid #edf2f7;border-radius:13px}
+    .flight-time-block{text-align:center}.flight-time-block strong{display:block;font-size:25px;line-height:1.4;color:#102a43;direction:ltr}.flight-time-block small{display:block;color:#718096;font-size:11px;margin-top:4px}
+    .flight-route-arrow{color:#087e8b;font-size:22px;font-weight:800}
+    .flight-result-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}
+    .flight-result-meta span{background:#eaf4f6;color:#145b63;border:1px solid #d8ecee;border-radius:20px;padding:6px 11px;font-size:12px}
+    .flight-result-price{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding:12px 14px;background:#f4f8fc;border-radius:12px}
+    .flight-result-price small{color:#718096;font-size:12px}.flight-result-price strong{color:#087e8b;font-size:19px}
+    .flight-result-card details{margin-top:12px;border-top:1px solid #edf1f5;padding-top:10px}
+    .flight-result-card summary{cursor:pointer;color:#52677d;font-size:12px;font-weight:700}
+    .flight-result-card details p{margin:9px 0 0;color:#425466;font-size:12px;line-height:2;white-space:pre-wrap;overflow-wrap:anywhere}
+    .flight-result-empty{padding:22px;text-align:center;color:#718096;background:#fff;border:1px dashed #cbd8e4;border-radius:13px;line-height:2}
+    .alibaba-search-status{margin-top:14px;background:#f2f6fa;border:1px solid #e1e9f0;border-radius:12px;padding:12px}
+    .alibaba-search-status b{display:block;color:#425466;font-size:12px;margin-bottom:7px}
+    .alibaba-search-status pre{max-height:180px;margin:0;white-space:pre-wrap;overflow:auto;font-size:11px;line-height:1.8;color:#52677d}
+    @media(min-width:980px){.flight-result-card{padding:22px}.flight-result-card .flight-time-block strong{font-size:30px}}
+    @media(max-width:600px){.admin-brand-logo{width:50px;height:50px}.alibaba-results-shell{padding:12px}.flight-result-card{padding:15px}.flight-route-line{gap:6px;padding:12px 6px}.flight-time-block strong{font-size:21px}.flight-result-price{align-items:flex-start;flex-direction:column}.alibaba-results-heading strong{font-size:15px}}#op-shot{cursor:crosshair;touch-action:manipulation}#op-shot[hidden]{display:none}
+    .operator small{display:block;color:#718096;line-height:1.8;margin-top:8px}
+    @media(max-width:700px){.operator-grid,.operator-output{grid-template-columns:1fr}}
+    footer{text-align:center;color:#8795a5;font-size:11px;padding:28px}
+    @media(max-width:850px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}}
+    @media(max-width:480px){.stats,.sections{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}}
+      .auth-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .auth-state{font-size:12px;color:#d9e8f4}
+    .logout{width:auto;margin:0;padding:8px 12px;background:#fff;color:#102a43;border:1px solid #7891a8}
+    .logout[hidden]{display:none}
+    #dashboard-preview[hidden]{display:none}
+    @media(max-width:480px){.auth-tools{justify-content:flex-start}}
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="admin-brand"><img class="admin-brand-logo" src="/logo.jpeg" alt="لوگوی خنج پرواز"><div><div class="brand">خنج پرواز | پنل مدیریت</div><div class="sub">مدیریت فروش و خدمات آژانس هواپیمایی</div></div></div>
+    <div class="auth-tools"><span class="auth-state" id="auth-state" role="status">بررسی نشست…</span><button class="logout" id="logout" type="button" hidden>خروج از حساب</button><span class="tag">نسخه در حال توسعه</span></div>
+  </header>
+  <main>
+    <div class="notice"><b>وضعیت فعلی:</b> ورود مدیر از API بک‌اند استفاده می‌کند. آمار داشبورد هنوز نمونه نمایشی است و داده واقعی فروش نیست.</div>
+    <div class="layout">
+      <section class="card">
+        <h1>ورود مدیر</h1>
+        <p class="muted">برای دسترسی به مدیریت خنج پرواز</p>
+        <form id="login">
+          <label for="username">نام کاربری</label>
+          <input id="username" name="username" value="khonjparvaz" autocomplete="username" readonly>
+          <label for="password">رمز عبور</label>
+          <input id="password" name="password" type="password" placeholder="رمز عبور مدیر" autocomplete="current-password" required>
+          <button id="submit" type="submit">ورود به پنل</button>
+          <div class="msg" id="login-msg" role="status">رمز عبور فقط به بک‌اند ارسال می‌شود و در این صفحه ذخیره نمی‌شود.</div>
+        </form>
+      </section>
+      <section class="card" id="dashboard-preview" hidden>
+        <div class="preview-head"><h2>نمای کلی مدیریت</h2><span class="demo">پیش‌نمایش آزمایشی</span></div>
+        <div class="stats">
+          <div class="stat"><small>فروش امروز</small><strong>—</strong></div>
+          <div class="stat"><small>سفارش‌های باز</small><strong>—</strong></div>
+          <div class="stat"><small>در انتظار صدور</small><strong>—</strong></div>
+          <div class="stat"><small>سود خالص</small><strong>—</strong></div>
+        </div>
+        <div class="sections">
+          <div class="tile"><b>سفارش‌ها و بلیط‌ها</b><span>جست‌وجو، مشاهده وضعیت پرداخت، صدور و پیگیری سفارش‌ها</span></div>
+          <div class="tile"><b>تأمین‌کنندگان</b><span>وضعیت اتصال، پاسخ‌گویی و خطاهای هر سرویس</span></div>
+          <div class="tile"><b>گزارش‌های مالی</b><span>فروش، کمیسیون، سود، کنسلی و استرداد</span></div>
+          <div class="tile"><b>تنظیمات و کاربران</b><span>مدیریت دسترسی‌ها، ثبت رویدادها و توقف اضطراری اپراتور</span></div>
+        </div>
+
+        <section class="operator" id="quote-requests-panel">
+          <h2>درخواست‌های استعلام مشتریان</h2>
+          <p class="muted">فقط درخواست‌های ثبت‌شده در پایگاه داده نمایش داده می‌شوند. قیمت تا زمان تأیید مدیر برای مشتری مخفی است.</p>
+          <div class="operator-grid">
+            <label>فیلتر وضعیت<select id="quote-filter"><option value="">همه درخواست‌ها</option><option value="new">جدید</option><option value="in_review">در حال بررسی</option><option value="answered">پاسخ داده‌شده</option><option value="cancelled">بسته‌شده</option></select></label>
+            <div><button id="quote-refresh" class="secondary" type="button">به‌روزرسانی فهرست</button></div>
+          </div>
+          <div id="quote-list-status" class="msg" role="status">برای دریافت درخواست‌ها، فهرست را به‌روزرسانی کنید.</div>
+          <div id="quote-list" class="sections"></div>
+        </section>
+        <section class="operator" id="alibaba-live-search">
+          <h2>جست‌وجوی زنده پرواز علی‌بابا</h2>
+          <p class="muted">این بخش فقط از نشست فعال علی‌بابا استفاده می‌کند و خرید یا صدور بلیت انجام نمی‌دهد.</p>
+          <div class="operator-grid">
+            <label>نوع مسیر<select id="ali-route"><option value="domestic">داخلی</option><option value="international">خارجی</option></select></label>
+            <label>مبدأ<input id="ali-origin" list="ali-airports" placeholder="نام شهر یا فرودگاه را تایپ کنید؛ مثلاً شیراز" autocomplete="off" required></label>
+            <label>مقصد<input id="ali-destination" list="ali-airports" placeholder="نام شهر یا فرودگاه را تایپ کنید؛ مثلاً تهران" autocomplete="off" required></label>
+            <label>تاریخ رفت<div class="jalali-picker"><input id="ali-date-display" type="text" placeholder="شمسی | میلادی" readonly required><input id="ali-date" type="hidden" required><div class="jalali-pop" id="ali-date-pop" hidden></div></div></label>
+            <label>تعداد مسافر<input id="ali-passengers" type="number" min="1" max="9" value="1"></label>
+            <label>نوع سفر<select id="ali-trip"><option value="one">یک‌طرفه</option><option value="round">رفت‌وبرگشت</option></select></label>
+            <label id="ali-return-wrap" hidden>تاریخ برگشت<div class="jalali-picker"><input id="ali-return-display" type="text" placeholder="شمسی | میلادی" readonly><input id="ali-return" type="hidden"><div class="jalali-pop" id="ali-return-pop" hidden></div></div></label>
+          </div>
+          <datalist id="ali-airports">\n            <option value="تهران"></option>\n            <option value="تهران - فرودگاه مهرآباد (THR)"></option>\n            <option value="تهران - فرودگاه امام خمینی (IKA)"></option>\n            <option value="تبریز"></option>
+            <option value="جیرفت"></option>
+            <option value="جاسک"></option>
+            <option value="مراغه"></option>
+            <option value="ماکو"></option>
+            <option value="ماهشهر"></option>
+            <option value="امیدیه"></option>\n            <option value="تبریز - فرودگاه شهید مدنی (TBZ)"></option>\n            <option value="تربت حیدریه"></option>\n            <option value="شیراز"></option>\n            <option value="شیراز - فرودگاه شهید دستغیب (SYZ)"></option>\n            <option value="شهرکرد"></option>\n            <option value="شهرکرد - فرودگاه (CQD)"></option>\n            <option value="مشهد"></option>\n            <option value="مشهد - فرودگاه شهید هاشمی‌نژاد (MHD)"></option>\n            <option value="اصفهان"></option>\n            <option value="اصفهان - فرودگاه شهید بهشتی (IFN)"></option>\n            <option value="اهواز"></option>\n            <option value="اهواز - فرودگاه بین‌المللی (AWZ)"></option>\n            <option value="ارومیه"></option>\n            <option value="ارومیه - فرودگاه (OMH)"></option>\n            <option value="اردبیل"></option>\n            <option value="اردبیل - فرودگاه (ADU)"></option>\n            <option value="بندرعباس"></option>\n            <option value="بندرعباس - فرودگاه (BND)"></option>\n            <option value="بوشهر"></option>\n            <option value="بوشهر - فرودگاه (BUZ)"></option>\n            <option value="رشت"></option>\n            <option value="رشت - فرودگاه سردار جنگل (RAS)"></option>\n            <option value="یزد"></option>\n            <option value="یزد - فرودگاه شهید صدوقی (AZD)"></option>\n            <option value="کرمان"></option>\n            <option value="کرمان - فرودگاه (KER)"></option>\n            <option value="کرمانشاه"></option>\n            <option value="کرمانشاه - فرودگاه (KSH)"></option>\n            <option value="زاهدان"></option>\n            <option value="زاهدان - فرودگاه (ZAH)"></option>\n            <option value="سنندج"></option>\n            <option value="سنندج - فرودگاه (SDG)"></option>\n            <option value="کیش"></option>\n            <option value="کیش - فرودگاه (KIH)"></option>\n            <option value="قشم"></option>\n            <option value="قشم - فرودگاه دیرستان (GSM)"></option>\n            <option value="گرگان"></option>\n            <option value="گرگان - فرودگاه (GBT)"></option>\n            <option value="همدان"></option>\n            <option value="همدان - فرودگاه (HDM)"></option>\n            <option value="خرم‌آباد"></option>\n            <option value="خرم‌آباد - فرودگاه (KHD)"></option>\n            <option value="آبادان"></option>\n            <option value="آبادان - فرودگاه (ABD)"></option>\n            <option value="بیرجند"></option>\n            <option value="بیرجند - فرودگاه (XBJ)"></option>\n            <option value="ایلام"></option>\n            <option value="ایلام - فرودگاه (IIL)"></option>\n            <option value="ساری"></option>\n            <option value="ساری - فرودگاه دشت‌ناز (SRY)"></option>\n            <option value="دبی"></option>\n            <option value="استانبول"></option>\n            <option value="دوحه"></option>\n            <option value="نجف"></option>\n            <option value="باکو"></option>\n            <option value="ایروان"></option>\n            <option value="تفلیس"></option>\n            <option value="مسقط"></option>
+            <option value="هرات"></option>
+            <option value="استانبول"></option>
+            <option value="دبی"></option>
+            <option value="آنکارا"></option>
+            <option value="ازمیر"></option>
+            <option value="کابل"></option>
+            <option value="کابل - فرودگاه (KBL)"></option>\n            <option value="دهلی"></option>\n            <option value="پکن"></option>\n          </datalist>
+          <small class="muted">مبدأ و مقصد خالی هستند؛ با تایپ نام شهر یا فرودگاه، پیشنهادهای مرتبط نمایش داده می‌شوند. برای شهرهای دیگر نیز نام را وارد کنید؛ پیشنهادهای خود علی‌بابا هنگام جست‌وجو بررسی می‌شوند.</small>
+          <button id="ali-search" type="button">جست‌وجوی پرواز در علی‌بابا</button>
+          <section class="alibaba-results-shell" aria-live="polite"><div class="alibaba-results-heading"><img src="/logo.jpeg" alt="خنج پرواز"><div><strong>نتایج پروازهای علی‌بابا</strong><small>نمایش بزرگ و خوانا برای بررسی اپراتور · اطلاعات منبع اصلی حفظ می‌شود</small></div></div><div id="ali-results" class="flight-result-list"><div class="flight-result-empty">هنوز جست‌وجویی انجام نشده است. پس از اتصال علی‌بابا، جست‌وجو را اجرا کنید.</div></div><div class="alibaba-search-status"><b>وضعیت و منبع جست‌وجو</b><pre id="ali-status">منتظر جست‌وجو…</pre></div></section>
+        </section>
+        <section class="operator" id="operator-panel">
+          <h2>اپراتور مرورگری تأمین‌کنندگان</h2>
+          <p class="muted">ورود و کنترل دستی مرورگر در محیط امن پنل. ابتدا نشست را باز کنید، سپس فرم ورود را ارسال کنید. کد امنیتی و رمز یک‌بارمصرف را مدیر تکمیل می‌کند.</p>
+          <div class="operator-grid">
+            <label>تأمین‌کننده<select id="op-supplier"><option value="parto">پارتو CRS</option><option value="alibaba">علی‌بابا</option><option value="irantkt">ایران‌تیکت</option></select></label>
+            <label>نام کاربری<input id="op-username" autocomplete="off"></label>
+            <label>رمز عبور<input id="op-password" type="password" autocomplete="new-password"></label>
+          </div>
+          <button id="op-check" class="secondary" type="button">آزمایش ارتباط با سرور (بدون ورود به تأمین‌کننده)</button>
+          <button id="op-start" type="button">شروع نشست مرورگر</button>
+          <button id="op-login" type="button" disabled>ارسال فرم ورود تأمین‌کننده</button>
+          <button id="op-inspect" class="secondary" type="button" disabled>به‌روزرسانی تصویر و وضعیت</button>
+          <button id="op-stop" class="danger" type="button" disabled>بستن نشست</button>
+          <div id="op-message" class="msg" role="status">اپراتور هنوز فعال نشده یا نشست آغاز نشده است.</div>
+          <div class="operator-grid">
+            <label>انتخابگر CSS برای اقدام دستی<input id="op-selector" placeholder='مثلاً input[name="otp"]'></label>
+            <label>مقدار یا کلید<input id="op-value" placeholder="کد تأیید / مقدار فیلد"></label>
+            <label>نوع عملیات<select id="op-action"><option value="fill">واردکردن متن</option><option value="click">کلیک</option><option value="press">فشردن کلید مجاز</option></select></label>
+          </div>
+          <button id="op-do" class="secondary" type="button" disabled>اجرای اقدام دستی</button>
+          <button id="op-dismiss-notice" class="secondary" type="button" disabled>فعال‌کردن کلیک مستقیم روی تصویر</button>
+          <small>اقدام دستی فقط روی صفحه فعلی دامنه تأمین‌کننده انجام می‌شود. هیچ CAPTCHA یا سازوکار امنیتی دور زده نمی‌شود. جست‌وجوی این بخش فقط برای علی‌بابا فعال است و اطلاعات قابل مشاهده صفحه را نمایش می‌دهد؛ قیمت و ظرفیت پیش از هر فروش باید دوباره در تأمین‌کننده تأیید شوند. خرید و صدور بلیت از این بخش انجام نمی‌شود.</small>
+          <div class="operator-output"><div><b>تصویر صفحه تأمین‌کننده</b><div><img id="op-shot" alt="تصویر مرورگر تأمین‌کننده" hidden></div></div><div><b>متن و فیلدهای قابل مشاهده</b><pre id="op-details">هنوز تصویری دریافت نشده است.</pre></div></div>
+        </section>
+      </section>
+    </div>
+  </main>
+  <footer>خنج پرواز · پنل مدیریت</footer>
+  <script>
+    const API_BASE = window.KHONJPARVAZ_API_BASE || '';
+    const form = document.getElementById('login');
+    const button = document.getElementById('submit');
+    const message = document.getElementById('login-msg');
+    const authState = document.getElementById('auth-state');
+    const logoutButton = document.getElementById('logout');
+    let wasAuthenticated = false;
+
+    function showSignedOut(text) {
+      wasAuthenticated = false;
+      authState.textContent = 'وارد نشده‌اید';
+      logoutButton.hidden = true;
+      form.hidden = false;
+      document.getElementById('dashboard-preview').hidden = true;
+      if (text) message.textContent = text;
+      resetOperatorUi();
+    }
+
+    function showSignedIn(username) {
+      wasAuthenticated = true;
+      authState.textContent = 'وارد شده: ' + username;
+      logoutButton.hidden = false;
+      form.hidden = true;
+      document.getElementById('dashboard-preview').hidden = false;
+      if (typeof loadQuoteRequests === 'function') loadQuoteRequests();
+    }
+
+    async function checkSession() {
+      try {
+        const response = await fetch(API_BASE + '/api/admin/me', {
+          method: 'GET',
+          credentials: 'include',
+          cache: 'no-store'
+        });
+        const data = await response.json().catch(() => ({}));
+        if (response.ok && data.authenticated === true && data.username === 'khonjparvaz') {
+          showSignedIn(data.username);
+          await refreshOperatorStatus({ silent: true });
+          return true;
+        }
+        if (wasAuthenticated) {
+          showSignedOut('نشست شما منقضی شده است؛ دوباره وارد شوید.');
+        } else {
+          authState.textContent = 'وارد نشده‌اید';
+        }
+        return false;
+      } catch {
+        if (!wasAuthenticated) authState.textContent = 'سرور ورود در دسترس نیست';
+        return false;
+      }
+    }
+
+    form.addEventListener('submit', async function(event) {
+      event.preventDefault();
+      button.disabled = true;
+      message.textContent = 'در حال بررسی اطلاعات ورود…';
+      try {
+        const response = await fetch(API_BASE + '/api/admin/login', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            username: document.getElementById('username').value,
+            password: document.getElementById('password').value
+          })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'ورود انجام نشد.');
+        document.getElementById('password').value = '';
+        showSignedIn(data.username || 'khonjparvaz');
+        await refreshOperatorStatus({ silent: true });
+        message.textContent = 'نشست ورود ایجاد شد. برای پایان امن آن از دکمه خروج استفاده کنید.';
+      } catch (error) {
+        message.textContent = error.message || 'ارتباط با سرور برقرار نشد.';
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    logoutButton.addEventListener('click', async function() {
+      logoutButton.disabled = true;
+      try {
+        const response = await fetch(API_BASE + '/api/admin/logout', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'content-type': 'application/json' },
+          body: '{}'
+        });
+        if (!response.ok) throw new Error('خروج کامل نشد. دوباره تلاش کنید.');
+        document.getElementById('password').value = '';
+        showSignedOut('از حساب خارج شدید.');
+      } catch (error) {
+        message.textContent = error.message || 'ارتباط با سرور برقرار نشد.';
+      } finally {
+        logoutButton.disabled = false;
+      }
+    });
+
+    let operatorSessionId = null;
+    let operatorStartPending = false;
+    let operatorState = null;
+    let operatorViewport = null;
+    let operatorScreenshotClickEnabled = false;
+    let operatorLoginPending = false;
+    const operatorLoginButton = document.getElementById('op-login');
+    const opMessage = document.getElementById('op-message');
+    const operatorStartButton = document.getElementById('op-start');
+    const operatorInspectButton = document.getElementById('op-inspect');
+    const operatorStopButton = document.getElementById('op-stop');
+    const operatorActionButton = document.getElementById('op-do');
+
+    async function operatorRequest(path, options = {}) {
+      const controller = new AbortController();
+      const callerSignal = options.signal;
+      const timeout = callerSignal ? null : window.setTimeout(() => controller.abort(), 15000);
+      try {
+        const requestOptions = { ...options };
+        delete requestOptions.signal;
+        const response = await fetch(API_BASE + path, {
+          credentials: 'include', cache: 'no-store', ...requestOptions,
+          signal: callerSignal || controller.signal
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'درخواست اپراتور ناموفق بود.');
+        return data;
+      } finally {
+        if (timeout !== null) window.clearTimeout(timeout);
+      }
+    }
+
+    function operatorErrorText(error, fallback) {
+      if (error?.name === 'AbortError') return 'زمان انتظار پاسخ سرور تمام شد؛ وضعیت نشست را تازه‌سازی کنید.';
+      if (error?.message === 'Failed to fetch') return 'ارتباط با سرور برقرار نشد؛ نشست را تازه‌سازی کنید و پیش از شروع دوباره وضعیت را بررسی کنید.';
+      return error?.message || fallback;
+    }
+
+    function updateOperatorControls() {
+      const active = Boolean(operatorSessionId);
+      operatorStartButton.disabled = operatorStartPending || active;
+      operatorLoginButton.disabled = !active || operatorState !== 'awaiting_login' || operatorLoginPending;
+      operatorInspectButton.disabled = !active;
+      operatorStopButton.disabled = !active;
+      operatorActionButton.disabled = !active;
+      document.getElementById('op-dismiss-notice').disabled = !active;
+    }
+
+    function resetOperatorUi(message) {
+      operatorSessionId = null;
+      operatorState = null;
+      operatorViewport = null;
+      operatorScreenshotClickEnabled = false;
+      updateOperatorControls();
+      const shot = document.getElementById('op-shot');
+      shot.removeAttribute('src');
+      shot.hidden = true;
+      document.getElementById('op-details').textContent = 'هنوز تصویری دریافت نشده است.';
+      if (message) opMessage.textContent = message;
+    }
+
+    function renderOperator(data) {
+      if (!data || data.active === false || !data.id) {
+        resetOperatorUi(data?.message || 'نشست فعالی وجود ندارد.');
+        return;
+      }
+      operatorSessionId = data.id;
+      operatorState = data.state;
+      if (data.viewport && Number.isFinite(data.viewport.width) && Number.isFinite(data.viewport.height)) operatorViewport = data.viewport;
+      updateOperatorControls();
+      opMessage.textContent = data.message || ('وضعیت: ' + (data.state || 'فعال'));
+      const shot = document.getElementById('op-shot');
+      if (data.screenshot) {
+        shot.src = 'data:image/jpeg;base64,' + data.screenshot;
+        shot.hidden = false;
+      }
+      if (data.title || data.text || data.inputs) {
+        const fields = (data.inputs || []).map(x => '#' + x.index + ' ' + x.tag + ' type=' + x.type + ' name=' + x.name + ' id=' + x.id + ' placeholder=' + x.placeholder + ' label=' + x.label).join('\n');
+        document.getElementById('op-details').textContent = (data.title || '') + '\n' + (data.text || data.message || '') + '\n\nفیلدها:\n' + fields;
+      }
+    }
+
+    async function refreshOperatorStatus(options = {}) {
+      try {
+        const data = await operatorRequest('/api/admin/operator/active');
+        renderOperator(data);
+        // A page reload clears the panel's in-memory screenshot and viewport,
+        // but the supplier browser itself is server-side. Re-inspect the active
+        // session once so the panel restores its screenshot and click controls.
+        const shot = document.getElementById('op-shot');
+        const needsRestore = data?.active && data.id &&
+          (operatorSessionId !== data.id || !operatorViewport || shot.hidden);
+        if (needsRestore) {
+          try {
+            const restored = await operatorRequest('/api/admin/operator/active/inspect');
+            renderOperator(restored);
+            return restored;
+          } catch (restoreError) {
+            if (!options.silent) opMessage.textContent =
+              'نشست روی سرور پیدا شد، اما تصویر صفحه بازیابی نشد: ' +
+              operatorErrorText(restoreError, 'خطای ارتباط با سرور');
+          }
+        }
+        return data;
+      } catch (error) {
+        if (!options.silent) opMessage.textContent = 'دریافت وضعیت نشست ناموفق بود: ' + operatorErrorText(error, 'خطای ارتباط با سرور');
+        return null;
+      }
+    }
+
+    document.getElementById('op-check').addEventListener('click', async () => {
+      const checkButton = document.getElementById('op-check');
+      checkButton.disabled = true;
+      opMessage.textContent = 'در حال آزمایش ارتباط امن با سرور…';
+      try {
+        const data = await operatorRequest('/api/admin/operator/check', {
+          method: 'POST',
+          headers: {'content-type':'application/json'},
+          body: '{}'
+        });
+        opMessage.textContent = data.message || 'ارتباط با سرور برقرار است.';
+      } catch (error) {
+        opMessage.textContent = 'آزمایش ارتباط ناموفق بود: ' + operatorErrorText(error, 'خطای ارتباط');
+      } finally {
+        checkButton.disabled = false;
+      }
+    });
+
+    operatorStartButton.addEventListener('click', async () => {
+      const supplier = document.getElementById('op-supplier').value;
+      if (operatorSessionId) {
+        opMessage.textContent = 'یک نشست مرورگر فعال است؛ ابتدا آن را ببندید.';
+        return;
+      }
+      document.getElementById('op-password').value = '';
+      operatorStartPending = true;
+      updateOperatorControls();
+      opMessage.textContent = 'درخواست به سرور ارسال شد؛ در حال باز کردن مرورگر تأمین‌کننده… لطفاً تا یک دقیقه صبر کنید.';
+      const requestId = window.crypto && typeof window.crypto.randomUUID === 'function'
+        ? window.crypto.randomUUID()
+        : 'operator-' + Date.now().toString(36);
+      try {
+        const controller = new AbortController();
+        const timeout = window.setTimeout(() => controller.abort(), 65000);
+        let data;
+        try {
+          data = await operatorRequest('/api/admin/operator/start', {
+            method: 'POST',
+            headers: {'content-type':'application/json','x-kp-operator-request-id':requestId},
+            body: JSON.stringify({supplier}),
+            signal: controller.signal
+          });
+        } finally {
+          window.clearTimeout(timeout);
+        }
+        renderOperator(data);
+      } catch (error) {
+        const message = error.name === 'AbortError'
+          ? 'زمان انتظار شروع نشست تمام شد.'
+          : error.message === 'Failed to fetch'
+            ? 'ارتباط شروع نشست قطع شد؛ ممکن است نشست در سرور فعال شده باشد.'
+            : 'شروع نشست ناموفق بود: ' + operatorErrorText(error, 'خطای ارتباط با سرور');
+        const status = await refreshOperatorStatus({ silent: true });
+        opMessage.textContent = status?.active
+          ? message + ' وضعیت سرور بازیابی شد: ' + (status.message || status.state || 'نشست فعال است.')
+          : message + ' وضعیت نشست فعالی در سرور پیدا نشد.';
+      } finally {
+        operatorStartPending = false;
+        updateOperatorControls();
+      }
+    });
+
+    operatorLoginButton.addEventListener('click', async () => {
+      if (!operatorSessionId || operatorState !== 'awaiting_login' || operatorLoginPending) return;
+      const usernameField = document.getElementById('op-username');
+      const passwordField = document.getElementById('op-password');
+      const username = usernameField.value.trim();
+      const password = passwordField.value;
+      if (!username || !password) {
+        opMessage.textContent = 'نام کاربری و رمز عبور را وارد کنید.';
+        return;
+      }
+      operatorLoginPending = true;
+      updateOperatorControls();
+      usernameField.value = '';
+      passwordField.value = '';
+      opMessage.textContent = 'در حال ارسال فرم ورود تأمین‌کننده…';
+      try {
+        const controller = new AbortController();
+        const timeout = window.setTimeout(() => controller.abort(), 35000);
+        try {
+          renderOperator(await operatorRequest('/api/admin/operator/' + operatorSessionId + '/login', {
+            method: 'POST', headers: {'content-type':'application/json'},
+            body: JSON.stringify({username, password}), signal: controller.signal
+          }));
+        } finally { window.clearTimeout(timeout); }
+      } catch (error) {
+        await refreshOperatorStatus({silent:true});
+        opMessage.textContent = 'ارسال فرم ورود ناموفق بود؛ تصویر صفحه را بررسی کنید. ' + operatorErrorText(error, '');
+      } finally {
+        operatorLoginPending = false;
+        updateOperatorControls();
+      }
+    });
+
+    operatorInspectButton.addEventListener('click', async () => {
+      try {
+        renderOperator(await operatorRequest('/api/admin/operator/active/inspect'));
+      } catch (error) {
+        opMessage.textContent = 'به‌روزرسانی تصویر و وضعیت ناموفق بود: ' + operatorErrorText(error, 'خطای ارتباط با سرور');
+        await refreshOperatorStatus({ silent: true });
+      }
+    });
+
+    operatorStopButton.addEventListener('click', async () => {
+      operatorStopButton.disabled = true;
+      opMessage.textContent = 'در حال بستن نشست مرورگر…';
+      try {
+        const result = await operatorRequest('/api/admin/operator/stop', {
+          method: 'POST',
+          headers: {'content-type':'application/json'},
+          body: '{}'
+        });
+        if (result.stopped || !result.active) {
+          resetOperatorUi(result.message || (result.stopped ? 'نشست مرورگر بسته شد.' : 'نشست فعالی وجود ندارد.'));
+        } else if (result.session) {
+          renderOperator(result.session);
+          opMessage.textContent = result.message || 'بستن نشست کامل نشد؛ دوباره تلاش کنید.';
+        } else {
+          await refreshOperatorStatus({ silent: true });
+          opMessage.textContent = result.message || 'بستن نشست کامل نشد؛ وضعیت را تازه‌سازی کنید.';
+        }
+      } catch (error) {
+        const message = operatorErrorText(error, 'خطای ارتباط با سرور');
+        await refreshOperatorStatus({ silent: true });
+        opMessage.textContent = 'بستن نشست ناموفق بود: ' + message;
+      } finally {
+        updateOperatorControls();
+      }
+    });
+
+    document.getElementById('op-dismiss-notice').addEventListener('click', () => {
+      operatorScreenshotClickEnabled = true;
+      opMessage.textContent = 'حالت کلیک مستقیم فعال است؛ حالا روی خود دکمه «متوجه شدم» در تصویر صفحه تأمین‌کننده کلیک کن.';
+      document.getElementById('op-shot').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+
+    document.getElementById('op-shot').addEventListener('click', async (event) => {
+      const shot = event.currentTarget;
+      if (!operatorScreenshotClickEnabled) {
+        opMessage.textContent = 'ابتدا «فعال‌کردن کلیک مستقیم روی تصویر» را بزن.';
+        return;
+      }
+      if (!operatorSessionId || !operatorViewport || !shot.naturalWidth || !shot.naturalHeight) {
+        opMessage.textContent = 'ابتدا تصویر و وضعیت صفحه را به‌روزرسانی کن.';
+        return;
+      }
+      const rect = shot.getBoundingClientRect();
+      const x = (event.clientX - rect.left) * operatorViewport.width / rect.width;
+      const y = (event.clientY - rect.top) * operatorViewport.height / rect.height;
+      if (x < 0 || y < 0 || x >= operatorViewport.width || y >= operatorViewport.height) return;
+      shot.style.pointerEvents = 'none';
+      opMessage.textContent = 'در حال بررسی امن محل کلیک…';
+      try {
+        await operatorRequest('/api/admin/operator/' + operatorSessionId + '/action', {
+          method: 'POST',
+          headers: {'content-type':'application/json'},
+          body: JSON.stringify({ type: 'clickAt', x, y })
+        });
+        renderOperator(await operatorRequest('/api/admin/operator/active/inspect'));
+        opMessage.textContent = 'کلیک انجام شد؛ تصویر جدید صفحه نمایش داده شد.';
+      } catch (error) {
+        opMessage.textContent = 'کلیک انجام نشد: ' + operatorErrorText(error, 'خطای ارتباط با سرور');
+      } finally {
+        shot.style.pointerEvents = '';
+      }
+    });
+
+    operatorActionButton.addEventListener('click', async () => {
+      if (!operatorSessionId) return;
+      try {
+        const body = {type:document.getElementById('op-action').value,selector:document.getElementById('op-selector').value,value:document.getElementById('op-value').value};
+        const data = await operatorRequest('/api/admin/operator/' + operatorSessionId + '/action', {
+          method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)
+        });
+        opMessage.textContent = data.message || 'اقدام انجام شد؛ تصویر را به‌روزرسانی کنید.';
+      } catch(error) {
+        opMessage.textContent = 'اقدام روی صفحه انجام نشد: ' + operatorErrorText(error, 'خطای ارتباط با سرور');
+      }
+    });
+
+
+
+    // Persian city/airport autocomplete: filter by the beginning of the city or airport name.
+    const airportCatalog = [
+      ['تهران','شهر'],['فرودگاه مهرآباد','THR'],['فرودگاه امام خمینی','IKA'],
+      ['تبریز','شهر'],['فرودگاه شهید مدنی تبریز','TBZ'],['تربت حیدریه','شهر'],
+      ['شیراز','شهر'],['فرودگاه شهید دستغیب شیراز','SYZ'],['شهرکرد','شهر'],['فرودگاه شهرکرد','CQD'],
+      ['جیرفت','شهر'],['جاسک','شهر'],['مراغه','شهر'],['ماکو','شهر'],['ماهشهر','شهر'],['امیدیه','شهر'],
+      ['مشهد','شهر'],['فرودگاه شهید هاشمی‌نژاد مشهد','MHD'],
+      ['اصفهان','شهر'],['فرودگاه شهید بهشتی اصفهان','IFN'],
+      ['اهواز','شهر'],['فرودگاه اهواز','AWZ'],['ارومیه','شهر'],['فرودگاه ارومیه','OMH'],
+      ['اردبیل','شهر'],['فرودگاه اردبیل','ADU'],['بندرعباس','شهر'],['فرودگاه بندرعباس','BND'],
+      ['بوشهر','شهر'],['فرودگاه بوشهر','BUZ'],['رشت','شهر'],['فرودگاه سردار جنگل رشت','RAS'],
+      ['یزد','شهر'],['فرودگاه شهید صدوقی یزد','AZD'],['کرمان','شهر'],['فرودگاه کرمان','KER'],
+      ['کرمانشاه','شهر'],['فرودگاه کرمانشاه','KSH'],['زاهدان','شهر'],['فرودگاه زاهدان','ZAH'],
+      ['سنندج','شهر'],['فرودگاه سنندج','SDG'],['کیش','شهر'],['فرودگاه کیش','KIH'],
+      ['قشم','شهر'],['فرودگاه دیرستان قشم','GSM'],['گرگان','شهر'],['فرودگاه گرگان','GBT'],
+      ['همدان','شهر'],['فرودگاه همدان','HDM'],['خرم‌آباد','شهر'],['فرودگاه خرم‌آباد','KHD'],
+      ['آبادان','شهر'],['فرودگاه آبادان','ABD'],['بیرجند','شهر'],['فرودگاه بیرجند','XBJ'],
+      ['ایلام','شهر'],['فرودگاه ایلام','IIL'],['ساری','شهر'],['فرودگاه دشت‌ناز ساری','SRY'],
+      ['هرات','شهر'],
+      ['استانبول','شهر'],['دبی','شهر'],['آنکارا','شهر'],['ازمیر','شهر'],
+      ['دوحه','شهر'],['نجف','شهر'],['باکو','شهر'],['ایروان','شهر'],['تفلیس','شهر'],['مسقط','شهر'],
+      ['کابل','شهر'],['فرودگاه کابل','KBL'],
+      ['دهلی','شهر'],['پکن','شهر']
+    ];
+    const normalizeAirportText = value => String(value || '').trim().replace(/[يى]/g,'ی').replace(/ك/g,'ک').toLocaleLowerCase('fa');
+    function attachAirportAutocomplete(input) {
+      const wrap = document.createElement('div'); wrap.className = 'airport-field';
+      input.parentNode.insertBefore(wrap,input); wrap.appendChild(input);
+      const menu = document.createElement('div'); menu.className='airport-suggestions'; menu.hidden=true;
+      menu.setAttribute('role','listbox'); wrap.appendChild(menu);
+      let active=-1, matches=[];
+      const close=()=>{menu.hidden=true;active=-1;};
+      const choose=item=>{input.value=item[0];close();input.dispatchEvent(new Event('change',{bubbles:true}));};
+      const paint=()=>{
+        const q=normalizeAirportText(input.value);
+        menu.replaceChildren(); active=-1;
+        if(!q){close();return;}
+        matches=airportCatalog.filter(item=>normalizeAirportText(item[0]).startsWith(q));
+        if(!matches.length){close();return;}
+        matches.slice(0,12).forEach((item,index)=>{
+          const option=document.createElement('button'); option.type='button'; option.setAttribute('role','option');
+          option.setAttribute('aria-selected','false');
+          option.append(document.createTextNode(item[0]+' '));
+          const hint=document.createElement('small');hint.textContent=item[1]==='شهر'?'شهر':('فرودگاه · '+item[1]);option.append(hint);
+          option.addEventListener('mousedown',event=>event.preventDefault());
+          option.addEventListener('click',()=>choose(item));menu.appendChild(option);
+        });
+        menu.hidden=false;
+      };
+      input.addEventListener('input',paint); input.addEventListener('focus',paint);
+      input.addEventListener('keydown',event=>{
+        if(menu.hidden)return;
+        if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+          event.preventDefault();active=(active+(event.key==='ArrowDown'?1:-1)+Math.min(matches.length,12))%Math.min(matches.length,12);
+          Array.from(menu.children).forEach((el,i)=>el.setAttribute('aria-selected',String(i===active)));
+        } else if(event.key==='Enter'&&active>=0){event.preventDefault();choose(matches[active]);}
+        else if(event.key==='Escape')close();
+      });
+      input.addEventListener('blur',()=>window.setTimeout(close,120));
+    }
+    attachAirportAutocomplete(document.getElementById('ali-origin'));
+    attachAirportAutocomplete(document.getElementById('ali-destination'));
+
+
+    // Persian Jalali calendar; ISO Gregorian value is retained for the supplier API.
+    const departureDateInput=document.getElementById('ali-date');
+    const returnDateInput=document.getElementById('ali-return');
+    const departureDisplay=document.getElementById('ali-date-display');
+    const returnDisplay=document.getElementById('ali-return-display');
+    const jalaliMonths=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
+    const jalaliFmt=new Intl.DateTimeFormat('en-US-u-ca-persian',{year:'numeric',month:'numeric',day:'numeric',timeZone:'UTC'});
+    const isoDate=d=>d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0');
+    const dateOf=s=>{const a=s.split('-').map(Number);return new Date(Date.UTC(a[0],a[1]-1,a[2],12));};
+    function jParts(d){const p={};jalaliFmt.formatToParts(d).forEach(x=>{if(x.type!=='literal')p[x.type]=Number(x.value)});return {y:p.year,m:p.month,d:p.day};}
+    const faDigits=value=>String(value).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+    function jLabel(iso){if(!iso)return '';const p=jParts(dateOf(iso));return faDigits(p.y+'/'+String(p.m).padStart(2,'0')+'/'+String(p.d).padStart(2,'0'));}
+    function gLabel(iso){if(!iso)return '';const p=iso.split('-');return p[0]+'/'+p[1]+'/'+p[2];}
+    function dualDateLabel(iso){return iso?jLabel(iso)+'  |  '+gLabel(iso):'';}
+    function jDates(y,m){const out=[],base=Date.UTC(y+621,0,1,12);for(let i=-100;i<800;i++){const d=new Date(base+i*86400000),p=jParts(d);if(p.y===y&&p.m===m)out.push({iso:isoDate(d),day:p.d,wd:(d.getUTCDay()+1)%7});}return out.sort((a,b)=>a.iso.localeCompare(b.iso));}
+    function jShift(y,m,n){const v=y*12+m-1+n;return {y:Math.floor(v/12),m:(v%12+12)%12+1};}
+    function gParts(d){return {y:d.getUTCFullYear(),m:d.getUTCMonth()+1};}
+    function gDates(y,m){const first=new Date(Date.UTC(y,m-1,1,12)),count=new Date(Date.UTC(y,m,0,12)).getUTCDate(),out=[];for(let day=1;day<=count;day++){const d=new Date(Date.UTC(y,m-1,day,12));out.push({iso:isoDate(d),day,wd:d.getUTCDay()});}return {days:out,offset:first.getUTCDay()};}
+    function gShift(y,m,n){const v=y*12+m-1+n;return {y:Math.floor(v/12),m:(v%12+12)%12+1};}
+    function jPicker(display,hidden,pop,minFn){
+      let mode='jalali',view=jParts(new Date());
+      const close=()=>pop.hidden=true;
+      const render=()=>{
+        const min=minFn();pop.replaceChildren();
+        const modes=document.createElement('div');modes.className='calendar-modes';
+        [['jalali','شمسی'],['gregorian','میلادی']].forEach(([value,label])=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.className=mode===value?'active':'';b.onclick=event=>{event.stopPropagation();mode=value;if(hidden.value)view=mode==='jalali'?jParts(dateOf(hidden.value)):gParts(dateOf(hidden.value));render()};modes.append(b)});pop.append(modes);
+        const head=document.createElement('div');head.className='jalali-head';
+        const prev=document.createElement('button');prev.type='button';prev.textContent='ماه قبل';
+        const title=document.createElement('b');title.textContent=mode==='jalali'?jalaliMonths[view.m-1]+' '+faDigits(view.y):new Intl.DateTimeFormat('fa-IR',{month:'long',year:'numeric',calendar:'gregory'}).format(new Date(Date.UTC(view.y,view.m-1,15,12)));
+        const next=document.createElement('button');next.type='button';next.textContent='ماه بعد';
+        prev.onclick=event=>{event.stopPropagation();view=mode==='jalali'?jShift(view.y,view.m,-1):gShift(view.y,view.m,-1);render()};next.onclick=event=>{event.stopPropagation();view=mode==='jalali'?jShift(view.y,view.m,1):gShift(view.y,view.m,1);render()};
+        head.append(prev,title,next);pop.append(head);
+        const week=document.createElement('div');week.className='jalali-week';
+        (mode==='jalali'?['ش','ی','د','س','چ','پ','ج']:['ی','د','س','چ','پ','ج','ش']).forEach(v=>{const e=document.createElement('span');e.textContent=v;week.append(e)});pop.append(week);
+        const grid=document.createElement('div');grid.className='jalali-days';
+        let days,offset;
+        if(mode==='jalali'){days=jDates(view.y,view.m);offset=days[0]?.wd||0;}
+        else {const g=gDates(view.y,view.m);days=g.days;offset=(g.offset+6)%7;}
+        for(let i=0;i<offset;i++)grid.append(document.createElement('span'));
+        days.forEach(x=>{const b=document.createElement('button');b.type='button';b.textContent=mode==='jalali'?faDigits(x.day):x.day;b.disabled=!!min&&x.iso<min;if(x.iso===hidden.value)b.className='selected';b.onclick=()=>{hidden.value=x.iso;display.value=dualDateLabel(x.iso);hidden.dispatchEvent(new Event('change',{bubbles:true}));close()};grid.append(b)});
+        pop.append(grid);
+        const hint=document.createElement('small');hint.className='calendar-hint';hint.textContent='تاریخ انتخابی به هر دو تقویم نمایش داده می‌شود؛ مقدار ارسالی به سامانه تأمین‌کننده میلادی است.';pop.append(hint);
+      };
+      display.addEventListener('click',()=>{if(hidden.value)view=mode==='jalali'?jParts(dateOf(hidden.value)):gParts(dateOf(hidden.value));else view=mode==='jalali'?jParts(new Date()):gParts(new Date());render();pop.hidden=!pop.hidden});
+      document.addEventListener('click',e=>{if(!pop.parentElement.contains(e.target))close()});
+      return ()=>{if(!pop.hidden)render()};
+    }
+    const minDeparture=(()=>{const d=new Date(),y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');return y+'-'+m+'-'+day})();
+    const refreshReturn=jPicker(returnDisplay,returnDateInput,document.getElementById('ali-return-pop'),()=>departureDateInput.value||minDeparture);
+    jPicker(departureDisplay,departureDateInput,document.getElementById('ali-date-pop'),()=>minDeparture);
+    departureDateInput.value=minDeparture;departureDisplay.value=dualDateLabel(minDeparture);
+    departureDateInput.addEventListener('change',()=>{if(returnDateInput.value&&returnDateInput.value<=departureDateInput.value){returnDateInput.value='';returnDisplay.value=''}refreshReturn()});
+    document.getElementById('ali-trip').addEventListener('change', () => {
+      const isRound = document.getElementById('ali-trip').value === 'round';
+      document.getElementById('ali-return-wrap').hidden = !isRound;
+      returnDateInput.required = isRound;
+    });
+    function renderAlibabaCards(container, blocks) {
+      container.replaceChildren();
+      if (!Array.isArray(blocks) || !blocks.length) {
+        const empty=document.createElement('div');empty.className='flight-result-empty';
+        empty.textContent='علی‌بابا نتیجه قابل‌نمایشی برنگرداند. وضعیت اتصال و پیام خطا را بررسی کنید.';
+        container.appendChild(empty);return;
+      }
+      const timeRe=/[0-9۰-۹٠-٩]{1,2}:[0-9۰-۹٠-٩]{2}/g;
+      const priceRe=/([0-9۰-۹٠-٩,٬،]{5,})\\s*(تومان|ریال|rial|irr)/gi;
+      const origin=document.getElementById('ali-origin').value.trim();
+      const destination=document.getElementById('ali-destination').value.trim();
+      const dateLabel=document.getElementById('ali-date-display').value.trim();
+      const count=document.createElement('div');
+      count.className='muted';
+      count.textContent=blocks.length+' گزینه قابل بررسی از صفحه علی‌بابا دریافت شد.';
+      container.appendChild(count);
+      blocks.forEach((raw,index)=>{
+        const clean=String(raw||'').replace(/\\\\n/g,' ').replace(/\\s+/g,' ').trim();
+        const card=document.createElement('article');card.className='flight-result-card';
+        const top=document.createElement('div');top.className='flight-result-top';
+        const brand=document.createElement('div');brand.className='flight-result-brand';
+        const logo=document.createElement('img');logo.src='/logo.jpeg';logo.alt='خنج پرواز';
+        const brandText=document.createElement('span');brandText.textContent='خنج پرواز · نتیجه علی‌بابا';
+        brand.append(logo,brandText);
+        const number=document.createElement('span');number.className='flight-result-number';number.textContent='گزینه '+(index+1);
+        top.append(brand,number);card.appendChild(top);
+
+        const times=[...new Set(clean.match(timeRe)||[])];
+        const route=document.createElement('div');route.className='flight-route-line';
+        const departure=document.createElement('div');departure.className='flight-time-block';
+        const departureTime=document.createElement('strong');departureTime.textContent=times[0]||'—';
+        const departureLabel=document.createElement('small');departureLabel.textContent=origin||'مبدأ';
+        departure.append(departureTime,departureLabel);
+        const arrow=document.createElement('div');arrow.className='flight-route-arrow';arrow.textContent='←';
+        const arrival=document.createElement('div');arrival.className='flight-time-block';
+        const arrivalTime=document.createElement('strong');arrivalTime.textContent=times[1]||'—';
+        const arrivalLabel=document.createElement('small');arrivalLabel.textContent=destination||'مقصد';
+        arrival.append(arrivalTime,arrivalLabel);
+        route.append(departure,arrow,arrival);card.appendChild(route);
+
+        const meta=document.createElement('div');meta.className='flight-result-meta';
+        if(dateLabel){const date=document.createElement('span');date.textContent='تاریخ: '+dateLabel;meta.appendChild(date);}
+        if(times.length>2){const extra=document.createElement('span');extra.textContent='ساعت‌های بیشتر: '+times.slice(2).join(' · ');meta.appendChild(extra);}
+        const airlineMatch=clean.match(/(?:ایران\\s*ایر|ماهان|آسمان|قشم\\s*ایر|زاگرس|کاسپین|کیش\\s*ایر|وارش|تابان|معراج|پویا|فلای\\s*پرشیا|آساجت|رایمون|[A-Z]{2}\\s?\\d{2,})/i);
+        if(airlineMatch){const airline=document.createElement('span');airline.textContent='شرکت/شماره: '+airlineMatch[0];meta.appendChild(airline);}
+        if(meta.childNodes.length)card.appendChild(meta);
+
+        const prices=[...clean.matchAll(priceRe)].map(m=>m[1]+' '+m[2]);
+        const priceBox=document.createElement('div');priceBox.className='flight-result-price';
+        const priceCaption=document.createElement('small');priceCaption.textContent='مبلغ درج‌شده در صفحه تأمین‌کننده (هنوز قیمت فروش نیست)';
+        const priceValue=document.createElement('strong');priceValue.textContent=prices.length?[...new Set(prices)].join(' | '):'مبلغ نیازمند بررسی دستی';
+        priceBox.append(priceCaption,priceValue);card.appendChild(priceBox);
+
+        const details=document.createElement('details');
+        const summary=document.createElement('summary');summary.textContent='مشاهده متن کامل و جزئیات خام علی‌بابا';
+        const rawText=document.createElement('p');rawText.textContent=clean;
+        details.append(summary,rawText);card.appendChild(details);
+        container.appendChild(card);
+      });
+    }
+
+    document.getElementById('ali-search').addEventListener('click', async () => {
+      const button = document.getElementById('ali-search');
+      const status = document.getElementById('ali-status');
+      const results = document.getElementById('ali-results');
+      const tripType = document.getElementById('ali-trip').value;
+      const body = {
+        routeType: document.getElementById('ali-route').value,
+        origin: document.getElementById('ali-origin').value.trim(),
+        destination: document.getElementById('ali-destination').value.trim(),
+        departureDate: document.getElementById('ali-date').value,
+        passengers: Number(document.getElementById('ali-passengers').value),
+        tripType,
+        returnDate: document.getElementById('ali-return').value
+      };
+      if (!body.origin || !body.destination || !body.departureDate ||
+          body.origin.trim().toLocaleLowerCase() === body.destination.trim().toLocaleLowerCase()) {
+        status.textContent = 'مبدأ و مقصد باید انتخاب شوند و با هم متفاوت باشند.'; return;
+      }
+      if (body.departureDate < departureDateInput.min ||
+          (tripType === 'round' && (!body.returnDate || body.returnDate <= body.departureDate))) {
+        status.textContent = 'تاریخ رفت باید از امروز به بعد باشد و تاریخ برگشت بعد از تاریخ رفت انتخاب شود.'; return;
+      }
+      if (!Number.isInteger(body.passengers) || body.passengers < 1 || body.passengers > 9) {
+        status.textContent = 'تعداد مسافران باید بین ۱ تا ۹ نفر باشد.'; return;
+      }
+      button.disabled = true; status.textContent = 'در حال اجرای جست‌وجو در نشست فعال علی‌بابا…';
+      results.textContent = 'در انتظار پاسخ علی‌بابا…';
+      try {
+        const searchController = new AbortController();
+        const searchTimeout = window.setTimeout(() => searchController.abort(), 90000);
+        let data;
+        try {
+          data = await operatorRequest('/api/admin/alibaba/flights/search', {
+            method: 'POST', headers: {'content-type':'application/json'}, body: JSON.stringify(body),
+            signal: searchController.signal
+          });
+        } finally {
+          window.clearTimeout(searchTimeout);
+        }
+        renderAlibabaCards(results, data.resultBlocks || []);
+        status.textContent = 'منبع: علی‌بابا | زمان: ' + data.searchedAt + '\\nصفحه: ' + data.url +
+          '\\nتوجه: متن از صفحه قابل مشاهده خوانده شده؛ قیمت و موجودی باید قبل از فروش دوباره بررسی شود.';
+      } catch (error) {
+        status.textContent = error.message || 'جست‌وجوی زنده انجام نشد.';
+        results.textContent = 'نتیجه زنده دریافت نشد؛ هیچ پرواز آزمایشی جایگزین نشده است.';
+      } finally { button.disabled = false; }
+    });
+
+    const quoteList=document.getElementById('quote-list');
+    const quoteListStatus=document.getElementById('quote-list-status');
+    async function loadQuoteRequests(){
+      quoteListStatus.textContent='در حال دریافت درخواست‌ها…';quoteList.replaceChildren();
+      try{
+        const filter=document.getElementById('quote-filter').value;
+        const response=await fetch(API_BASE+'/api/admin/quote-requests'+(filter?'?status='+encodeURIComponent(filter):''),{credentials:'include',cache:'no-store'});
+        const data=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(data.error||'دریافت درخواست‌ها انجام نشد.');
+        const rows=Array.isArray(data.requests)?data.requests:[];
+        quoteListStatus.textContent=rows.length+' درخواست دریافت شد.';
+        if(!rows.length){quoteListStatus.textContent+=' هنوز درخواستی ثبت نشده است.';return;}
+        const fmt=new Intl.NumberFormat('fa-IR');
+        rows.forEach(item=>{
+          const card=document.createElement('article');card.className='tile';card.style.gridColumn='1/-1';
+          const title=document.createElement('b');title.textContent=item.origin_text+' ← '+item.destination_text+' · '+item.phone;
+          const meta=document.createElement('span');meta.textContent='شناسه '+item.id+' | '+item.depart_date+' | '+(item.trip_type==='round'?'رفت‌وبرگشت':'یک‌طرفه')+' | '+item.passengers+' مسافر | '+(item.route_type==='domestic'?'داخلی':'خارجی')+' | وضعیت: '+item.status;
+          const replyLabel=document.createElement('label');replyLabel.textContent='پاسخ آژانس';
+          const reply=document.createElement('textarea');reply.rows=3;reply.maxLength=4000;reply.style.width='100%';reply.style.padding='10px';reply.value=item.admin_reply||'';
+          const priceLabel=document.createElement('label');priceLabel.textContent='قیمت تأییدشده (تومان)';
+          const price=document.createElement('input');price.type='number';price.min='0';price.step='1';price.style.width='100%';price.value=item.approved_price_toman??'';
+          const statusLabel=document.createElement('label');statusLabel.textContent='وضعیت جدید';
+          const status=document.createElement('select');status.style.width='100%';
+          [['in_review','در حال بررسی'],['answered','پاسخ داده‌شده و قیمت تأیید شد'],['cancelled','بسته‌شده']].forEach(([v,l])=>{const o=document.createElement('option');o.value=v;o.textContent=l;status.appendChild(o)});
+          status.value=item.status==='new'?'in_review':item.status;
+          const save=document.createElement('button');save.type='button';save.textContent='ذخیره پاسخ و وضعیت';
+          const note=document.createElement('small');note.textContent='برای وضعیت «پاسخ داده‌شده» قیمت به تومان الزامی است؛ در وضعیت‌های دیگر قیمت به مشتری نمایش داده نمی‌شود.';
+          save.addEventListener('click',async()=>{
+            const nextStatus=status.value,priceValue=price.value===''?null:Number(price.value);
+            if(nextStatus==='answered'&&(!Number.isSafeInteger(priceValue)||priceValue<0)){alert('برای تأیید قیمت، مبلغ صحیح به تومان وارد کنید.');return;}
+            save.disabled=true;note.textContent='در حال ذخیره…';
+            try{
+              const response=await fetch(API_BASE+'/api/admin/quote-requests/'+item.id+'/reply',{method:'POST',credentials:'include',headers:{'content-type':'application/json'},body:JSON.stringify({status:nextStatus,adminReply:reply.value,approvedPriceToman:nextStatus==='answered'?priceValue:null})});
+              const result=await response.json().catch(()=>({}));
+              if(!response.ok)throw new Error(result.error||'ذخیره پاسخ انجام نشد.');
+              note.textContent='پاسخ با موفقیت ذخیره شد.';await loadQuoteRequests();
+            }catch(error){note.textContent=error.message||'خطا در ذخیره پاسخ.';}
+            finally{save.disabled=false;}
+          });
+          card.append(title,meta,replyLabel,reply,priceLabel,price,statusLabel,status,save,note);quoteList.appendChild(card);
+        });
+      }catch(error){quoteListStatus.textContent=error.message||'خطا در دریافت فهرست.';}
+    }
+    document.getElementById('quote-refresh').addEventListener('click',loadQuoteRequests);
+    document.getElementById('quote-filter').addEventListener('change',loadQuoteRequests);
+    checkSession();
+    window.setInterval(checkSession, 60000);
+    window.addEventListener('focus', checkSession);
+  </script>
+</body>
+</html>
