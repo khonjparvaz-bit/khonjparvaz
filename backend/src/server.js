@@ -206,8 +206,9 @@ const server = http.createServer(async (req, res) => {
   }
 
 
-  // Read-only, short-lived preview of the latest admin-triggered Alibaba search.
+  // Read-only supplier preview is restricted to authenticated admins; never expose it publicly.
   if (req.method === 'GET' && pathName === '/api/flights/preview') {
+    if (!currentAdmin(req).user) return send(res, 401, { error: 'Authentication required.' });
     if (process.env.APP_ENV !== 'staging' || !latestAlibabaPreview ||
         Date.now() - Date.parse(latestAlibabaPreview.searchedAt) > 30 * 60 * 1000) {
       return send(res, 404, { available: false, message: 'هنوز نتیجه زنده تازه‌ای برای نمایش وجود ندارد.' });
