@@ -1212,17 +1212,18 @@ async function searchAlibabaFlights(query) {
       break;
     }
 
-    // Fill destination first if needed. Re-detect the controls after every
-    // autocomplete selection because Alibaba may replace the input nodes.
-    if (!destinationMatches) {
-      await fillCity(routeFields.destination, query.destination, 'destination');
+    // Alibaba's live form has shown the destination being cleared when the
+    // origin autocomplete commits. Preserve the observed dependency order:
+    // select/repair origin first, then destination, and verify both afterward.
+    if (!originMatches) {
+      await fillCity(routeFields.origin, query.origin, 'origin');
     }
 
     fields = await readFields();
     routeFields = getRouteFields(fields);
     if (!routeFields.origin || !routeFields.destination ||
         routeFields.origin.domIndex === routeFields.destination.domIndex) {
-      throw new Error('پس از انتخاب مقصد، فیلدهای مستقل مسیر دوباره قابل شناسایی نبودند؛ جست‌وجو اجرا نشد.');
+      throw new Error('پس از انتخاب مبدأ، فیلدهای مستقل مسیر دوباره قابل شناسایی نبودند؛ جست‌وجو اجرا نشد.');
     }
 
     originValue = await routeValue(routeFields.origin);
@@ -1230,10 +1231,9 @@ async function searchAlibabaFlights(query) {
     originMatches = cityMatches(originValue, query.origin);
     destinationMatches = cityMatches(destinationValue, query.destination);
 
-    // Select origin last: supplier widgets can clear the origin when the
-    // destination autocomplete commits. This ordering avoids leaving it blank.
-    if (!originMatches) {
-      await fillCity(routeFields.origin, query.origin, 'origin');
+    // Commit destination last so the origin selection cannot erase it.
+    if (!destinationMatches) {
+      await fillCity(routeFields.destination, query.destination, 'destination');
     }
 
     await page.waitForTimeout(500);
