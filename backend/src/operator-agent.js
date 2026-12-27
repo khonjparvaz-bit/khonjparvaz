@@ -748,7 +748,7 @@ async function searchAlibabaFlights(query) {
         if (!info || !info.text || info.text.length > 180) continue;
         optionDiagnostics.push(info);
         const score = cityMatchScore(info.text, city);
-        if (score >= 90) ranked.push({ option, label: info.text, score });
+        if (score >= 90) ranked.push({ option, label: info.text, score, index: i });
       }
       ranked.sort((a,b) => b.score-a.score || a.label.length-b.label.length);
 
@@ -757,11 +757,45 @@ async function searchAlibabaFlights(query) {
           (ranked[0].score > ranked[1].score ||
            normalizeSupplierText(ranked[0].label) === normalizeSupplierText(ranked[1].label)))) {
         const target = ranked[0].option;
-        const clicked = await target.scrollIntoViewIfNeeded({ timeout: 3000 })
-          .then(() => target.click({ timeout: 5000 })).then(() => true).catch(() => false);
+        // First commit through the currently focused input's keyboard so the
+        // supplier autocomplete applies the option to the active route field.
+        // The popup id is shared by Alibaba's origin/destination inputs, so a
+        // detached or globally resolved option click can otherwise affect the
+        // wrong field or leave the typed text uncommitted.
+        let committedByKeyboard = false;
+        try {
+          const activeInput = supplierFrame.locator('input:focus');
+          if (await activeInput.count()) {
+            for (let step = 0; step <= ranked[0].index; step++) {
+              await activeInput.press('ArrowDown', { timeout: 1500 });
+            }
+            await activeInput.press('Enter', { timeout: 2500 });
+            await page.waitForTimeout(450);
+            const live = await readFields();
+            const activeRoleField = getRouteFields(live)[role];
+            const activeValue = normalizeSupplierText(activeRoleField
+              ? await locatorFor(activeRoleField).inputValue().catch(() => '') : '');
+            const activeState = activeRoleField ? await locatorFor(activeRoleField).evaluate(el => {
+              let root = el;
+              for (let depth = 0; depth < 5 && root.parentElement; depth++) {
+                const parent = root.parentElement;
+                if (parent.querySelectorAll('input,select,textarea').length > 1) break;
+                root = parent;
+              }
+              return { invalid: /invalid|error/i.test(String(root.className || '')),
+                className: String(root.className || '') };
+            }).catch(() => ({ invalid: false, className: '' })) : { invalid: false, className: '' };
+            committedByKeyboard = activeValue === normalizeSupplierText(city) && !activeState.invalid;
+          }
+        } catch {}
+        let clicked = committedByKeyboard;
+        if (!clicked) {
+          clicked = await target.scrollIntoViewIfNeeded({ timeout: 3000 })
+            .then(() => target.click({ timeout: 5000 })).then(() => true).catch(() => false);
+          if (clicked) await page.waitForTimeout(450);
+        }
         if (clicked) {
           clickedLabel = normalizeSupplierText(ranked[0].label);
-          await page.waitForTimeout(450);
         }
       } else if (linkage.active) {
         // Only use the active-descendant when it belongs to the exact requested city.
