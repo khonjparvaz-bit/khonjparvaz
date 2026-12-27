@@ -37,9 +37,9 @@ function visibleResultsMatchRoute(resultText, origin, destination) {
   return { originInResults, destinationInResults, hasRoute: originInResults && destinationInResults };
 }
 
-// Supplier suggestions often append a country or an airport code. Compare the
-// city portion only, while explicitly refusing airport-only choices when the
-// request is for a city.
+// Supplier suggestions may identify a city through one of its airports. Match
+// the city portion when it is explicit in the option; airport-only labels are
+// still rejected when their core does not match the requested city.
 function cityCandidateInfo(value) {
   const normalized = normalizeSupplierText(value)
     .replace(/\s*\((?:[a-z]{3}|[a-z0-9-]{4,})\)\s*$/i, '')
@@ -62,7 +62,7 @@ function cityMatchScore(candidate, requested) {
   const candidateForms = cityAliasValues(info.core);
   const requestedForms = cityAliasValues(wanted);
   const exact = candidateForms.some(a => requestedForms.some(b => a === b));
-  if (exact) return info.airport ? 55 : 100;
+  if (exact) return 100;
 
   // Require a complete normalized city/airport alias. Substring token
   // matches can confuse distinct places (for example, York vs New York).
