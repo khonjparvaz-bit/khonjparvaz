@@ -704,13 +704,18 @@ async function searchAlibabaFlights(query) {
         role: el.getAttribute('role') || '',
         value: el.value || ''
       })).catch(() => ({}));
-      const linkedIds = [...new Set([...(linkage.controls || []), ...(linkage.owns || [])])];
+      const dropdownId = await input.getAttribute('data-dropdown-id').catch(() => '');
+      // Alibaba links its autocomplete popup through data-dropdown-id rather
+      // than aria-controls/aria-owns. Without this relation the agent falls
+      // back to page-wide options and can miss the origin's own suggestions.
+      const linkedIds = [...new Set([...(linkage.controls || []), ...(linkage.owns || []),
+        ...(dropdownId ? [dropdownId] : [])])];
       let suggestions = null;
       let scope = 'linked-listbox';
       for (const id of linkedIds) {
         const list = supplierFrame.locator('[id=' + JSON.stringify(id) + ']');
         if (await list.count().catch(() => 0)) {
-          const options = list.locator('[role="option"],li,[data-value]');
+          const options = list.locator('[role="option"],li,[data-value],[data-test*="option"],.a-dropdown__item,.a-select-option');
           if (await options.count().catch(() => 0)) { suggestions = options; break; }
         }
       }
