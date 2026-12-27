@@ -1142,6 +1142,7 @@ async function searchAlibabaFlights(query) {
       JSON.stringify(lastDiagnostics).slice(0, 2600));
   };
 
+  const routeAttemptDiagnostics = [];
   await fillCity(routeFields.origin, query.origin, 'origin');
   routeAttemptDiagnostics.push({step:'origin-initial',fields:await inspectRouteDom()});
   // Re-read after the first autocomplete selection; supplier widgets may
@@ -1191,7 +1192,6 @@ async function searchAlibabaFlights(query) {
   // origin last, then read both live values again before submitting.
   const routeValue = async field => normalizeSupplierText(await locatorFor(field).inputValue().catch(() => ''));
   const cityMatches = (actual, requested) => cityMatchScore(actual, requested) >= 90;
-  const routeAttemptDiagnostics = [];
   const inspectRouteDom = async () => supplierFrame.evaluate(() => {
     const visible = el => { const r=el.getBoundingClientRect(),s=getComputedStyle(el);
       return r.width>0&&r.height>0&&s.display!=='none'&&s.visibility!=='hidden'; };
