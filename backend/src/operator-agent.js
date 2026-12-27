@@ -1143,6 +1143,32 @@ async function searchAlibabaFlights(query) {
   };
 
   const routeAttemptDiagnostics = [];
+  const inspectRouteDom = async () => supplierFrame.evaluate(() => {
+    const visible = el => { const r=el.getBoundingClientRect(),s=getComputedStyle(el);
+      return r.width>0&&r.height>0&&s.display!=='none'&&s.visibility!=='hidden'; };
+    return Array.from(document.querySelectorAll('input,select,textarea'))
+      .filter(el => visible(el) && /(مبدا|مبدأ|مقصد|origin|destination)/i.test([
+        el.name,el.id,el.placeholder,el.getAttribute('aria-label'),
+        el.labels ? Array.from(el.labels).map(x=>x.innerText).join(' ') : ''
+      ].join(' '))).slice(0,8).map((el,index) => {
+        let root=el;
+        for(let depth=0;depth<5&&root.parentElement;depth++) {
+          const parent=root.parentElement;
+          if(parent.querySelectorAll('input,select,textarea').length>1) break;
+          root=parent;
+        }
+        const attrs={};
+        for(const name of ['aria-controls','aria-owns','aria-activedescendant','aria-expanded','role','data-value'])
+          attrs[name]=el.getAttribute(name)||'';
+        return {index,id:el.id||'',name:el.name||'',placeholder:el.getAttribute('placeholder')||'',
+          value:el.value||'',attrs,rootTag:root.tagName.toLowerCase(),
+          rootClass:typeof root.className==='string'?root.className.slice(0,160):'',
+          rootText:String(root.innerText||root.textContent||'').replace(/\\s+/g,' ').trim().slice(0,350),
+          rootHtml:String(root.outerHTML||'').slice(0,900),
+          locatorIdCount:el.id?document.querySelectorAll('input[id="'+CSS.escape(el.id)+'"]').length:null,
+          locatorNameCount:el.name?document.querySelectorAll('input[name="'+CSS.escape(el.name)+'"]').length:null};
+      });
+  }).catch(error => ({inspectionError:String(error).slice(0,250)}));
   await fillCity(routeFields.origin, query.origin, 'origin');
   routeAttemptDiagnostics.push({step:'origin-initial',fields:await inspectRouteDom()});
   // Re-read after the first autocomplete selection; supplier widgets may
@@ -1192,32 +1218,7 @@ async function searchAlibabaFlights(query) {
   // origin last, then read both live values again before submitting.
   const routeValue = async field => normalizeSupplierText(await locatorFor(field).inputValue().catch(() => ''));
   const cityMatches = (actual, requested) => cityMatchScore(actual, requested) >= 90;
-  const inspectRouteDom = async () => supplierFrame.evaluate(() => {
-    const visible = el => { const r=el.getBoundingClientRect(),s=getComputedStyle(el);
-      return r.width>0&&r.height>0&&s.display!=='none'&&s.visibility!=='hidden'; };
-    return Array.from(document.querySelectorAll('input,select,textarea'))
-      .filter(el => visible(el) && /(مبدا|مبدأ|مقصد|origin|destination)/i.test([
-        el.name,el.id,el.placeholder,el.getAttribute('aria-label'),
-        el.labels ? Array.from(el.labels).map(x=>x.innerText).join(' ') : ''
-      ].join(' '))).slice(0,8).map((el,index) => {
-        let root=el;
-        for(let depth=0;depth<5&&root.parentElement;depth++) {
-          const parent=root.parentElement;
-          if(parent.querySelectorAll('input,select,textarea').length>1) break;
-          root=parent;
-        }
-        const attrs={};
-        for(const name of ['aria-controls','aria-owns','aria-activedescendant','aria-expanded','role','data-value'])
-          attrs[name]=el.getAttribute(name)||'';
-        return {index,id:el.id||'',name:el.name||'',placeholder:el.getAttribute('placeholder')||'',
-          value:el.value||'',attrs,rootTag:root.tagName.toLowerCase(),
-          rootClass:typeof root.className==='string'?root.className.slice(0,160):'',
-          rootText:String(root.innerText||root.textContent||'').replace(/\\s+/g,' ').trim().slice(0,350),
-          rootHtml:String(root.outerHTML||'').slice(0,900),
-          locatorIdCount:el.id?document.querySelectorAll('input[id="'+CSS.escape(el.id)+'"]').length:null,
-          locatorNameCount:el.name?document.querySelectorAll('input[name="'+CSS.escape(el.name)+'"]').length:null};
-      });
-  }).catch(error => ({inspectionError:String(error).slice(0,250)}));
+
   let originValue = '';
   let destinationValue = '';
   let originMatches = false;
