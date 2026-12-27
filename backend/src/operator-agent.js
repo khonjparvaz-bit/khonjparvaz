@@ -474,6 +474,13 @@ async function searchAlibabaFlights(query) {
       const labels = el.labels ? Array.from(el.labels).map(x => x.innerText).join(' ') : '';
       const labelledBy = (el.getAttribute('aria-labelledby') || '').split(/\s+/)
         .map(id => document.getElementById(id)?.innerText || '').join(' ');
+      // Alibaba labels its route wrappers with data-test=origin/destination;
+      // the actual inputs have generated IDs and no placeholder/ARIA label.
+      // Capture that stable supplier-owned identity before any index fallback.
+      const supplierField = el.closest('[data-test="origin"],[data-test="destination"]');
+      const supplierRole = supplierField?.getAttribute('data-test') || '';
+      const supplierText = supplierField && supplierField.querySelectorAll('input,select,textarea').length === 1
+        ? (supplierField.innerText || '') : '';
       const root = el.closest('label,.ant-form-item,.el-form-item,.form-group,.form-field,[class*="field"],[class*="Field"]');
       const rootText = root && root.querySelectorAll('input,select,textarea').length === 1 ? root.innerText : '';
       const parentText = el.parentElement?.querySelectorAll('input,select,textarea').length === 1
@@ -485,9 +492,9 @@ async function searchAlibabaFlights(query) {
       return { domIndex, tag: el.tagName.toLowerCase(), type: el.type || '', value: el.value || '',
         name: el.name || '', id: el.id || '', idCount, nameCount, placeholder: el.getAttribute('placeholder') || '',
         ariaLabel: el.getAttribute('aria-label') || '', autocomplete: el.getAttribute('autocomplete') || '',
-        label: [labels, labelledBy].filter(Boolean).join(' '),
+        supplierRole, label: [labels, labelledBy].filter(Boolean).join(' '),
         visible: Boolean(el.getClientRects().length), disabled: el.disabled, readonly: Boolean(el.readOnly || el.hasAttribute('readonly')),
-        text: [primary, rootText, rootText ? '' : parentText].filter(Boolean).join(' ').toLowerCase() };
+        text: [primary, supplierRole, supplierText, rootText, rootText ? '' : parentText].filter(Boolean).join(' ').toLowerCase() };
     }));
   const getRouteFields = fields => detectRouteFields(fields);
 
@@ -665,6 +672,10 @@ async function searchAlibabaFlights(query) {
     // live DOM snapshot proved it unique; otherwise use the freshly detected
     // position in the combined control list.
     const tag = ['input','select','textarea'].includes(field?.tag) ? field.tag : 'input';
+    if (['origin','destination'].includes(field?.supplierRole)) {
+      const scoped = supplierFrame.locator(`[data-test="${field.supplierRole}"] ${tag}`);
+      if (await scoped.count().catch(() => 0) === 1) return scoped;
+    }
     if (field?.id && field.idCount === 1) {
       return supplierFrame.locator(`${tag}[id=${JSON.stringify(String(field.id))}]`);
     }
