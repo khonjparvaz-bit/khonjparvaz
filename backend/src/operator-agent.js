@@ -4,6 +4,12 @@
 // never written to logs, files, browser storage, or a database.
 function getChromium() { return require('playwright').chromium; }
 
+const {
+  normalizeSupplierText, cityAliasValues, visibleResultsMatchRoute, cityCandidateInfo,
+  cityMatchScore, scoreRouteField, detectRouteFields, extractPricedFlightBlocks
+} = require('./supplier-search-utils');
+const { setSupplierDate } = require('./supplier-date');
+
 const SUPPLIERS = Object.freeze({
   alibaba: { name: 'Alibaba Seller', loginUrl: 'https://seller.alibaba.ir/' },
   parto: { name: 'Parto CRS', loginUrl: 'https://www.partocrs.ir/Authenticate?ReturnUrl=%2FDashboard%2FHome' },
@@ -444,369 +450,6 @@ async function stopActiveOperatorSession() {
 }
 
 
-function normalizeSupplierText(value) {
-  return String(value || '').normalize('NFKC').replace(/[يى]/g, 'ی').replace(/ك/g, 'ک')
-    .replace(/[\u064B-\u065F\u0670]/g, '').replace(/[\u200c\u200f\u202a-\u202e]/g, '')
-    .replace(/\s+/g, ' ').trim().toLocaleLowerCase('fa');
-}
-
-const CITY_ALIASES = Object.freeze({
-  'تهران': ['tehran'], 'استانبول': ['istanbul', 'constantinople'],
-  'آنکارا': ['ankara'], 'ازمیر': ['izmir'], 'آنتالیا': ['antalya'],
-  'دبی': ['dubai'], 'دوحه': ['doha'], 'مسقط': ['muscat'],
-  'باکو': ['baku'], 'تفلیس': ['tbilisi'], 'ایروان': ['yerevan'],
-  'پاریس': ['paris'], 'لندن': ['london'], 'فرانکفورت': ['frankfurt'],
-  'مونیخ': ['munich'], 'رم': ['rome'], 'میلان': ['milan'],
-  'بارسلون': ['barcelona'], 'مادرید': ['madrid'], 'آمستردام': ['amsterdam'],
-  'نیویورک': ['new york'], 'تورنتو': ['toronto'], 'کوالالامپور': ['kuala lumpur']
-});
-const ORIGIN_CUES = /مبدأ|مبدا|از شهر|شهر حرکت|شهر مبدأ|شهر مبدا|origin|from|departure.?city|departing|source/i;
-const DESTINATION_CUES = /مقصد|به شهر|شهر مقصد|شهر ورود|destination|to.?city|arrival.?city|going to/i;
-const NON_CITY_CUES = /تاریخ|رفت|برگشت|مسافر|بزرگسال|کودک|نوزاد|تلفن|موبایل|ایمیل|نام|نام خانوادگی|کد ملی|date|return|passenger|adult|child|infant|phone|mobile|email|passenger.?name|first.?name|last.?name|passport/i;
-
-function cityAliasValues(value) {
-  const normalized = normalizeSupplierText(value);
-  const aliases = CITY_ALIASES[normalized] || [];
-  const reverse = Object.entries(CITY_ALIASES).find(([, values]) => values.some(alias =>
-    normalizeSupplierText(alias) === normalized))?.[0];
-  return [normalized, ...aliases.map(normalizeSupplierText), ...(reverse ? [reverse] : [])].filter(Boolean);
-}
-
-// The caller must pass text extracted outside the search form. Never pass input
-// values here: they describe the request, not the supplier's visible results.
-function visibleResultsMatchRoute(resultText, origin, destination) {
-  const visibleText = normalizeSupplierText(resultText || '');
-  const originInResults = cityAliasValues(origin).some(city => city && visibleText.includes(city));
-  const destinationInResults = cityAliasValues(destination).some(city => city && visibleText.includes(city));
-  return { originInResults, destinationInResults, hasRoute: originInResults && destinationInResults };
-}
-
-// Supplier suggestions often append a country or an airport code. Compare the
-// city portion only, while explicitly refusing airport-only choices when the
-// request is for a city.
-function cityCandidateInfo(value) {
-  const normalized = normalizeSupplierText(value)
-    .replace(/\s*\((?:[a-z]{3}|[a-z0-9-]{4,})\)\s*$/i, '')
-    .replace(/\s+\[[^\]]+\]\s*$/g, '')
-    .trim();
-  const airport = /\b(?:airport|international airport|airfield)\b|فرودگاه/i.test(normalized);
-  const core = normalized
-    .replace(/\s*\([^)]*\)\s*$/g, '')
-    .replace(/\s+(?:airport|international airport|airfield)\b/gi, '')
-    .replace(/\s*[-–—,،|]\s*[^,،|–—-]+$/u, '')
-    .replace(/\s+/g, ' ').trim();
-  return { normalized, core, airport };
-}
-
-function cityMatchScore(candidate, requested) {
-  const wanted = normalizeSupplierText(requested);
-  if (!wanted) return 0;
-  const info = cityCandidateInfo(candidate);
-  if (!info.core) return 0;
-  const candidateForms = cityAliasValues(info.core);
-  const requestedForms = cityAliasValues(wanted);
-  const exact = candidateForms.some(a => requestedForms.some(b => a === b));
-  if (exact) return info.airport ? 55 : 100;
-
-  // Require a complete normalized city/airport alias. Substring token
-  // matches can confuse distinct places (for example, York vs New York).
-  return 0;
-}
-function scoreRouteField(field, role) {
-  if (!field?.visible || field.disabled || !['input','select','textarea'].includes(field.tag)) return -Infinity;
-  const text = normalizeSupplierText([field.text, field.name, field.id, field.placeholder, field.ariaLabel,
-    field.label, field.autocomplete].filter(Boolean).join(' '));
-  if (NON_CITY_CUES.test(text)) return -20;
-  const positive = role === 'origin' ? ORIGIN_CUES : DESTINATION_CUES;
-  const opposite = role === 'origin' ? DESTINATION_CUES : ORIGIN_CUES;
-  let score = 0;
-  if (positive.test(text)) score += 12;
-  if (opposite.test(text)) score -= 15;
-  if (/autocomplete|combobox|city|airport|location|شهر|فرودگاه/i.test(text)) score += 3;
-  if (field.tag === 'select') score += 2;
-  if (field.type === 'text' || field.type === 'search') score += 1;
-  if (field.value && cityMatchScore(field.value, field.value) === 100) score += 0;
-  return score;
-}
-
-function detectRouteFields(fields) {
-  const usable = fields.filter(f => f.visible && !f.disabled);
-  const origins = usable.map(field => ({ field, score: scoreRouteField(field, 'origin') }))
-    .filter(x => x.score >= 10).sort((a,b) => b.score-a.score);
-  const destinations = usable.map(field => ({ field, score: scoreRouteField(field, 'destination') }))
-    .filter(x => x.score >= 10).sort((a,b) => b.score-a.score);
-  const origin = origins[0]?.field;
-  const destination = destinations.find(x => x.field.domIndex !== origin?.domIndex)?.field;
-  if (origin && destination) return { origin, destination, method: 'semantic-labels' };
-
-  // Adaptive fallback: use the pair of visible city-like controls only when
-  // their labels do not indicate dates, passengers, or personal information.
-  const candidates = usable.filter(field => {
-    const text = normalizeSupplierText([field.text, field.name, field.id, field.placeholder,
-      field.ariaLabel, field.autocomplete].filter(Boolean).join(' '));
-    if (NON_CITY_CUES.test(text)) return false;
-    const type = String(field.type || '').toLowerCase();
-    return field.tag === 'select' || ['text','search',''].includes(type) ||
-      /autocomplete|combobox|city|airport|location|شهر|فرودگاه/i.test(text);
-  }).map(field => ({ field, generic: /autocomplete|combobox|city|airport|location|شهر|فرودگاه/i
-    .test([field.text,field.name,field.id,field.placeholder,field.autocomplete].join(' ')) ? 2 : 0 }));
-  if (candidates.length === 2) {
-    const ordered = candidates.sort((a,b) => a.field.domIndex-b.field.domIndex);
-    return { origin: origin || ordered[0].field,
-      destination: destination || ordered.find(x => x.field.domIndex !== (origin || ordered[0].field).domIndex)?.field,
-      method: 'two-control-layout-fallback' };
-  }
-  return { origin: null, destination: null, method: 'ambiguous', candidates: candidates.length };
-}
-
-function extractPricedFlightBlocks(blocks) {
-  const timeMatches = value => value.match(/(?:^|\s)[0-9۰-۹٠-٩]{1,2}:[0-9۰-۹٠-٩]{2}(?=\s|$)/g) || [];
-  const hasPrice = value => /[0-9۰-۹٠-٩,٬،]{5,}\s*(?:تومان|ریال|rial|irr)|(?:تومان|ریال|rial|irr)\s*[0-9۰-۹٠-٩,٬،]{5,}|(?:^|\s)[0-9۰-۹٠-٩][0-9۰-۹٠-٩,٬،]{5,}(?:\s|$)/i.test(value);
-  const hasFlightClue = value => /پرواز|هواپیم|flight|airline|آسمان|ماهان|ایران\s*ایر|قشم\s*ایر|زاگرس|کاسپین|کیش\s*ایر|وارش|تابان|معراج|پویا|فلای|بوئینگ|ایرباس|boeing|airbus|[a-z]{2}\s?[0-9۰-۹٠-٩]{2,}/i.test(value);
-  const unavailable = /تکمیل\s*ظرفیت|ظرفیت\s*تکمیل|کنسل\s*شده|لغو\s*شده|ناموجود|sold\s*out|cancelled|canceled|unavailable/i;
-  const hasOneSelection = value => (value.match(/انتخاب\s*پرواز|select\s*flight/gi) || []).length <= 1;
-  const cleanCardText = value => value
-    .replace(/^تا\s*کنون\s*[0-9۰-۹٠-٩]+\s*نتیجه\s*یافت\s*شده\s*است\s*[:：-]?\s*/i, '')
-    .replace(/\s+بلیط\s+هواپیما\b[\s\S]*$/i, '')
-    .replace(/\s+/g, ' ').trim();
-
-  const candidates = (blocks || []).map(value => cleanCardText(String(value || '')))
-    .filter(value => value.length > 25 && value.length < 1800)
-    .filter(value => {
-      const normalized = normalizeSupplierText(value);
-      const times = timeMatches(normalized).length;
-      return times >= 2 && times <= 4 && hasOneSelection(normalized) &&
-        !unavailable.test(normalized) && hasPrice(normalized) && hasFlightClue(normalized);
-    })
-    .sort((a, b) => a.length - b.length);
-
-  // Nested DOM nodes may expose the same card with a result-count prefix or SEO footer.
-  // Keep the shortest clean card for each flight identity.
-  const seenFlights = new Set();
-  const unique = [];
-  for (const card of candidates) {
-    const normalized = normalizeSupplierText(card);
-    const times = timeMatches(normalized).map(value => normalizeSupplierText(value).trim()).join('|');
-    const prices = (normalized.match(/[0-9۰-۹٠-٩,٬،]{5,}/g) || [])
-      .map(value => value.replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
-        .replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[,٬،]/g, ''))
-      .join('|');
-    const carrier = (normalized.match(/نسیم\s*ایر|معراج|زاگرس|آسمان|ماهان|ایران\s*ایر|قشم\s*ایر|کاسپین|کیش\s*ایر|وارش|تابان|پویا|فلای\s*پرشیا|آساجت|رایمون|boeing|airbus|بوئینگ|ایرباس/i) || [''])[0];
-    const flightCode = (normalized.match(/\b[a-z]{2}\s?[0-9۰-۹٠-٩]{2,}\b/i) || [''])[0];
-    const key = [times, prices, normalizeSupplierText(carrier), normalizeSupplierText(flightCode)].join('::');
-    if (seenFlights.has(key)) continue;
-    seenFlights.add(key);
-    unique.push(card);
-  }
-  return unique.slice(0, 40);
-}
-async function setSupplierDate(page, field, dateValue, readFields, locatorFor) {
-  const input = locatorFor(field);
-  const readonly = await input.evaluate(el => el.readOnly || el.hasAttribute('readonly')).catch(() => false);
-  if (!readonly) {
-    await input.fill(dateValue, { timeout: 5000 });
-    return;
-  }
-
-  // Alibaba displays the selected date in both Gregorian and Jalali forms.
-  // If the readonly field already represents the exact requested Gregorian
-  // date, do not reopen the calendar or risk selecting a duplicate day cell.
-  const normalizeDateDigits = value => String(value || '')
-    .replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
-    .replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
-  const currentValue = normalizeDateDigits(await input.inputValue().catch(() => ''));
-  const [requestedYear, requestedMonth, requestedDay] = dateValue.split('-');
-  const requestedDate = new Date(Date.UTC(Number(requestedYear), Number(requestedMonth) - 1, Number(requestedDay), 12));
-  const jalaliParts = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
-    year: 'numeric', month: '2-digit', day: '2-digit', numberingSystem: 'latn'
-  }).formatToParts(requestedDate);
-  const jalaliPart = type => jalaliParts.find(p => p.type === type)?.value || '';
-  const jalaliYear = normalizeDateDigits(jalaliPart('year'));
-  const jalaliMonth = normalizeDateDigits(jalaliPart('month'));
-  const jalaliDay = normalizeDateDigits(jalaliPart('day'));
-  const dateForms = [
-    dateValue,
-    requestedYear + '/' + requestedMonth + '/' + requestedDay,
-    requestedDay + '/' + requestedMonth + '/' + requestedYear,
-    jalaliYear + '/' + jalaliMonth + '/' + jalaliDay,
-    jalaliDay + '/' + jalaliMonth + '/' + jalaliYear
-  ];
-  if (dateForms.some(form => currentValue.includes(form))) return;
-
-  await input.click({ timeout: 5000 });
-  await page.waitForTimeout(350);
-  const selected = await page.evaluate(({ dateValue, currentValue }) => {
-    const visible = el => {
-      const r = el.getBoundingClientRect(), s = getComputedStyle(el);
-      return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden';
-    };
-    const normalize = value => String(value || '').normalize('NFKC')
-      .replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
-      .replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
-      .replace(/\s+/g, ' ').trim().toLowerCase();
-    const [gy, gm, gd] = dateValue.split('-').map(Number);
-    const target = new Date(Date.UTC(gy, gm - 1, gd, 12));
-    const persian = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
-      year: 'numeric', month: 'long', day: 'numeric', numberingSystem: 'latn'
-    }).formatToParts(target);
-    const part = type => persian.find(p => p.type === type)?.value || '';
-    const pYear = normalize(part('year'));
-    const pMonth = normalize(part('month'));
-    const pDay = normalize(part('day'));
-    const monthAliases = {
-      'فروردین':1,'اردیبهشت':2,'خرداد':3,'تیر':4,'مرداد':5,'شهریور':6,
-      'مهر':7,'آبان':8,'آذر':9,'دی':10,'بهمن':11,'اسفند':12
-    };
-    const monthNum = monthAliases[part('month').replace(/\s+/g,'')] || 0;
-
-    const allVisible = Array.from(document.querySelectorAll('body *')).filter(visible);
-    const popupRoots = allVisible.filter(el => {
-      const c = String(el.className || '');
-      const role = el.getAttribute('role') || '';
-      return /calendar|datepicker|date-picker|datepick|picker|popover|dropdown/i.test(c) ||
-        ['dialog','grid','application'].includes(role);
-    }).sort((a,b) => (a.innerText || '').length - (b.innerText || '').length);
-    const root = popupRoots.find(el => {
-      const text = normalize(el.innerText || el.textContent);
-      return text.length > 10 && /[۰-۹0-9]/.test(text);
-    }) || popupRoots.find(el => (el.innerText || '').length > 0) || document.body;
-    const rootText = normalize(root.innerText || root.textContent);
-    // Calendar headers and the day grid can be rendered in sibling containers.
-    // Validate the target month/year against all visible popup regions, while
-    // keeping day-cell selection scoped to the actual calendar grid.
-    const popupText = popupRoots.map(el => normalize(el.innerText || el.textContent)).join(' ');
-    const pageCalendarText = normalize(document.body?.innerText || '');
-    const jalaliCalendar = allVisible.find(el => el.classList?.contains('calendar') && el.classList?.contains('is-jalali'));
-    const jalaliCalendarText = normalize(jalaliCalendar?.innerText || '');
-    const gregorianYear = dateValue.slice(0, 4);
-    const inputConfirmsYear = normalize(currentValue).includes(pYear) ||
-      normalize(currentValue).includes(gregorianYear);
-    // Alibaba's Jalali calendar header exposes the month but not the year.
-    // The requested Gregorian date is converted to Jalali above; we scope the
-    // click to that calendar's own grid and verify the resulting input value
-    // against the full requested date immediately after selection.
-    const monthVisible = jalaliCalendarText.includes(pMonth) ||
-      (rootText.includes(pMonth) && (rootText.includes(pYear) || inputConfirmsYear)) ||
-      (popupText.includes(pMonth) && (popupText.includes(pYear) || inputConfirmsYear)) ||
-      (pageCalendarText.includes(pMonth) && (pageCalendarText.includes(pYear) || inputConfirmsYear));
-
-    const digitForms = new Set([pDay, String(Number(pDay)), String(Number(pDay)).padStart(2,'0')]);
-    const cellRoot = jalaliCalendar?.querySelector('.calendar-grid') || root;
-    // Convert the target Gregorian date to its weekday and derive the exact
-    // calendar-grid slot for that Jalali day. This prevents clicking a
-    // duplicate day number belonging to the previous/next month.
-    const firstOfTargetMonth = new Date(target);
-    firstOfTargetMonth.setUTCDate(firstOfTargetMonth.getUTCDate() - (Number(pDay) - 1));
-    const firstDayOffset = (firstOfTargetMonth.getUTCDay() + 1) % 7; // Saturday = 0
-    const expectedSlot = firstDayOffset + Number(pDay) - 1;
-    const gridChildren = Array.from(cellRoot.children);
-    const expectedGridCell = gridChildren[expectedSlot] || null;
-    // Alibaba renders day numbers as plain nested divs. Find exact text leaves,
-    // but prefer only the cell at the mathematically correct month/day position.
-    const cells = Array.from(cellRoot.querySelectorAll('*'))
-      .filter(visible)
-      .filter(el => digitForms.has(normalize(el.innerText || el.textContent)))
-      .filter(el => {
-        const c = String(el.className || '');
-        const hasExactChild = Array.from(el.children).some(child =>
-          digitForms.has(normalize(child.innerText || child.textContent)));
-        return !hasExactChild && !/disabled|outside|other|prev|next|adjacent|muted|unavailable/i.test(c) &&
-          el.getAttribute('aria-disabled') !== 'true' && !el.disabled;
-      });
-    const candidates = cells;
-    // Do not assume the supplier's DOM column order is Saturday-first.
-    // Read the visible weekday header and match the requested weekday by its
-    // actual screen column. This avoids a one-column shift when the supplier
-    // renders its calendar Sunday-first or reverses the grid for RTL.
-    const weekdayNames = {
-      'شنبه': 6, 'ش': 6, 'یکشنبه': 0, 'ی': 0, 'یک': 0,
-      'دوشنبه': 1, 'د': 1, 'سهشنبه': 2, 'سه شنبه': 2, 'س': 2,
-      'چهارشنبه': 3, 'چ': 3, 'پنجشنبه': 4, 'پ': 4,
-      'جمعه': 5, 'ج': 5
-    };
-    const headerRoot = jalaliCalendar || root;
-    const weekdayHeaders = Array.from(headerRoot.querySelectorAll('*'))
-      .filter(visible)
-      .filter(el => el.children.length === 0)
-      .map(el => ({ el, label: normalize(el.innerText || el.textContent),
-        rect: el.getBoundingClientRect() }))
-      .filter(x => Object.prototype.hasOwnProperty.call(weekdayNames, x.label) &&
-        x.rect.width > 0 && x.rect.height > 0);
-    const targetWeekday = target.getUTCDay();
-    const matchingHeaders = weekdayHeaders.filter(x => weekdayNames[x.label] === targetWeekday);
-    const headerColumn = matchingHeaders.length
-      ? matchingHeaders.sort((a,b) => a.rect.top - b.rect.top)[0].rect.left +
-        matchingHeaders.sort((a,b) => a.rect.top - b.rect.top)[0].rect.width / 2
-      : null;
-    const positionedCandidates = candidates.map(el => {
-      const r = el.getBoundingClientRect();
-      return { el, x: r.left + r.width / 2, y: r.top + r.height / 2 };
-    });
-    let selectedCell = candidates.length === 1 ? candidates[0] : null;
-    let selectionMethod = candidates.length === 1 ? 'unique-day-leaf' : null;
-    if (!selectedCell && headerColumn !== null) {
-      const sameColumn = positionedCandidates
-        .map(x => ({ ...x, distance: Math.abs(x.x - headerColumn) }))
-        .sort((a,b) => a.distance - b.distance);
-      if (sameColumn.length && (sameColumn.length === 1 ||
-          sameColumn[0].distance + 3 < sameColumn[1].distance)) {
-        selectedCell = sameColumn[0].el;
-        selectionMethod = 'weekday-header-column';
-      }
-    }
-    if (selectedCell && monthVisible) {
-      const clickable = selectedCell.closest('button,[role="gridcell"],[role="button"],td') || selectedCell;
-      clickable.click();
-      return { clicked: true, method: selectionMethod,
-        day: pDay, month: pMonth, year: pYear, weekday: targetWeekday, expectedSlot,
-        headerColumnFound: headerColumn !== null, candidateCount: candidates.length };
-    }
-
-    // Some calendar widgets expose a Gregorian ISO date on a descendant even
-    // when the outer day cell has no accessibility metadata.
-    const iso = Array.from(root.querySelectorAll('[data-date],[data-value],[datetime],[aria-label],[title]'))
-      .filter(visible).find(el => [el.getAttribute('data-date'),el.getAttribute('data-value'),
-        el.getAttribute('datetime'),el.getAttribute('aria-label'),el.getAttribute('title')]
-        .some(v => normalize(v).includes(normalize(dateValue))));
-    if (iso) {
-      (iso.closest('button,[role="gridcell"],[role="button"],td') || iso).click();
-      return { clicked: true, method: 'iso-attribute' };
-    }
-    const sample = normalize(root.innerText || root.textContent).slice(0, 500);
-    const visibleHints = allVisible.map(el => {
-      const text = normalize(el.innerText || el.textContent);
-      const attrs = ['aria-label','title','datetime','data-date','data-value','data-month','data-year']
-        .map(name => el.getAttribute(name)).filter(Boolean).join(' ');
-      return { tag: el.tagName.toLowerCase(), cls: String(el.className || '').slice(0,100),
-        text: text.slice(0,100), attrs: normalize(attrs).slice(0,160) };
-    }).filter(x => (x.text + ' ' + x.attrs).length > 0 &&
-      (x.text.includes(pMonth) || x.text.includes(pYear) || x.attrs.includes(pMonth) ||
-       x.attrs.includes(pYear) || /month|year|calendar|datepicker|date-picker|header|title/i.test(x.cls)))
-      .slice(0,25);
-    const rootAncestors = [];
-    for (let el = root; el && rootAncestors.length < 5; el = el.parentElement) {
-      rootAncestors.push({ tag: el.tagName.toLowerCase(), cls: String(el.className || '').slice(0,160),
-        text: normalize(el.innerText || el.textContent).slice(0,300) });
-    }
-    return { clicked: false, monthVisible, expected: { day:pDay, month:pMonth, year:pYear, monthNum },
-      calendarText: sample, candidates: candidates.length, visibleHints, rootAncestors };
-  }, { dateValue, currentValue }).catch(error => ({ clicked: false, error: String(error) }));
-
-  if (!selected.clicked) {
-    throw new Error('تقویم علی‌بابا باز شد، اما روز موردنظر در ماه صحیح پیدا نشد؛ ' +
-      'برای جلوگیری از انتخاب تاریخ اشتباه متوقف شد. ' +
-      JSON.stringify({ expected: selected.expected, monthVisible: selected.monthVisible,
-        candidates: selected.candidates, calendarText: selected.calendarText,
-        visibleHints: selected.visibleHints, rootAncestors: selected.rootAncestors,
-        error: selected.error }).slice(0, 6500));
-  }
-  await page.waitForTimeout(300);
-  const actual = normalizeDateDigits(await input.inputValue().catch(() => ''));
-  if (actual && !dateForms.some(form => actual.includes(form))) {
-    throw new Error('تاریخ انتخاب‌شده با تاریخ درخواستی مطابقت ندارد؛ مقدار نمایش‌داده‌شده: ' + actual);
-  }
-}
-
 async function searchAlibabaFlights(query) {
   await pruneSessions();
   const session = [...sessions.values()].find(item => item.supplier === 'alibaba' && item.state === 'running');
@@ -837,8 +480,10 @@ async function searchAlibabaFlights(query) {
         ? (el.parentElement?.innerText || '') : '';
       const primary = [el.name, el.id, el.placeholder, el.getAttribute('aria-label'), labels, labelledBy]
         .filter(Boolean).join(' ');
+      const idCount = el.id ? document.querySelectorAll('input[id="' + CSS.escape(el.id) + '"],select[id="' + CSS.escape(el.id) + '"],textarea[id="' + CSS.escape(el.id) + '"]').length : 0;
+      const nameCount = el.name ? document.querySelectorAll('input[name="' + CSS.escape(el.name) + '"],select[name="' + CSS.escape(el.name) + '"],textarea[name="' + CSS.escape(el.name) + '"]').length : 0;
       return { domIndex, tag: el.tagName.toLowerCase(), type: el.type || '', value: el.value || '',
-        name: el.name || '', id: el.id || '', placeholder: el.getAttribute('placeholder') || '',
+        name: el.name || '', id: el.id || '', idCount, nameCount, placeholder: el.getAttribute('placeholder') || '',
         ariaLabel: el.getAttribute('aria-label') || '', autocomplete: el.getAttribute('autocomplete') || '',
         label: [labels, labelledBy].filter(Boolean).join(' '),
         visible: Boolean(el.getClientRects().length), disabled: el.disabled, readonly: Boolean(el.readOnly || el.hasAttribute('readonly')),
@@ -1015,14 +660,16 @@ async function searchAlibabaFlights(query) {
   // airport becomes the destination). Fall back to the live index only when
   // the field has no stable id/name, and require uniqueness for stable keys.
   const locatorFor = field => {
+    // IDs and names are not reliable identities on supplier pages: responsive
+    // tabs sometimes duplicate them. Use a semantic selector only when the
+    // live DOM snapshot proved it unique; otherwise use the freshly detected
+    // position in the combined control list.
     const tag = ['input','select','textarea'].includes(field?.tag) ? field.tag : 'input';
-    if (field?.id) {
-      const byId = supplierFrame.locator(`${tag}[id=${JSON.stringify(String(field.id))}]`);
-      return byId;
+    if (field?.id && field.idCount === 1) {
+      return supplierFrame.locator(`${tag}[id=${JSON.stringify(String(field.id))}]`);
     }
-    if (field?.name) {
-      const byName = supplierFrame.locator(`${tag}[name=${JSON.stringify(String(field.name))}]`);
-      return byName;
+    if (field?.name && field.nameCount === 1) {
+      return supplierFrame.locator(`${tag}[name=${JSON.stringify(String(field.name))}]`);
     }
     return supplierFrame.locator('input,select,textarea').nth(field.domIndex);
   };
