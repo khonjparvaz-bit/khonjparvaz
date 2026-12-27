@@ -720,6 +720,9 @@ async function searchAlibabaFlights(query) {
         throw new Error('فوکوس یا هویت فیلد ' + role + ' پس از ورود شهر تأیید نشد؛ جست‌وجو متوقف شد. ' +
           JSON.stringify({ role, focusState }));
       }
+      const scope = 'focused-input-keyboard';
+      const linkage = focusState;
+      let clickedLabel = '';
       const dropdown = focusState.dropdownId
         ? supplierFrame.locator('[id=' + JSON.stringify(focusState.dropdownId) + ']')
         : null;
@@ -767,6 +770,7 @@ async function searchAlibabaFlights(query) {
           const committedRole = committedField?.supplierRole || '';
           if (committedValue === normalizeSupplierText(city) && committedRole === role) {
             committed = true;
+            clickedLabel = normalizeSupplierText(activeText);
             break;
           }
         }
