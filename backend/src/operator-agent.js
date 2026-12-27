@@ -765,27 +765,51 @@ async function searchAlibabaFlights(query) {
         let committedByKeyboard = false;
         try {
           const activeInput = supplierFrame.locator('input:focus');
-          if (await activeInput.count()) {
-            for (let step = 0; step <= ranked[0].index; step++) {
+          if (await activeInput.count() === 1) {
+            // Do not assume the DOM option index equals the keyboard index:
+            // Alibaba renders nested/duplicated option nodes in one shared
+            // dropdown for both route fields. Walk the focused input's active
+            // suggestion and compare its live label before pressing Enter.
+            let matchedActiveSuggestion = false;
+            for (let step = 0; step < Math.min(Math.max(count, 1), 16); step++) {
               await activeInput.press('ArrowDown', { timeout: 1500 });
-            }
-            await activeInput.press('Enter', { timeout: 2500 });
-            await page.waitForTimeout(450);
-            const live = await readFields();
-            const activeRoleField = getRouteFields(live)[role];
-            const activeValue = normalizeSupplierText(activeRoleField
-              ? await locatorFor(activeRoleField).inputValue().catch(() => '') : '');
-            const activeState = activeRoleField ? await locatorFor(activeRoleField).evaluate(el => {
-              let root = el;
-              for (let depth = 0; depth < 5 && root.parentElement; depth++) {
-                const parent = root.parentElement;
-                if (parent.querySelectorAll('input,select,textarea').length > 1) break;
-                root = parent;
+              const activeSuggestionText = await activeInput.evaluate(el => {
+                const clean = node => String(node?.innerText || node?.textContent || '').replace(/\\s+/g,' ').trim();
+                const activeId = el.getAttribute('aria-activedescendant') || '';
+                if (activeId) {
+                  const activeNode = el.ownerDocument.getElementById(activeId);
+                  if (activeNode) return clean(activeNode);
+                }
+                const dropdownId = el.getAttribute('data-dropdown-id') || '';
+                const popup = dropdownId ? el.ownerDocument.getElementById(dropdownId) : null;
+                if (!popup) return '';
+                const active = popup.querySelector('[aria-selected="true"],[aria-current="true"],[data-active="true"],.is-active,.active');
+                return clean(active);
+              }).catch(() => '');
+              if (activeSuggestionText && cityMatchScore(activeSuggestionText, city) >= 90) {
+                matchedActiveSuggestion = true;
+                break;
               }
-              return { invalid: /invalid|error/i.test(String(root.className || '')),
-                className: String(root.className || '') };
-            }).catch(() => ({ invalid: false, className: '' })) : { invalid: false, className: '' };
-            committedByKeyboard = activeValue === normalizeSupplierText(city) && !activeState.invalid;
+            }
+            if (matchedActiveSuggestion) {
+              await activeInput.press('Enter', { timeout: 2500 });
+              await page.waitForTimeout(450);
+              const live = await readFields();
+              const activeRoleField = getRouteFields(live)[role];
+              const activeValue = normalizeSupplierText(activeRoleField
+                ? await locatorFor(activeRoleField).inputValue().catch(() => '') : '');
+              const activeState = activeRoleField ? await locatorFor(activeRoleField).evaluate(el => {
+                let root = el;
+                for (let depth = 0; depth < 5 && root.parentElement; depth++) {
+                  const parent = root.parentElement;
+                  if (parent.querySelectorAll('input,select,textarea').length > 1) break;
+                  root = parent;
+                }
+                return { invalid: /invalid|error/i.test(String(root.className || '')),
+                  className: String(root.className || '') };
+              }).catch(() => ({ invalid: false, className: '' })) : { invalid: false, className: '' };
+              committedByKeyboard = activeValue === normalizeSupplierText(city) && !activeState.invalid;
+            }
           }
         } catch {}
         let clicked = committedByKeyboard;
