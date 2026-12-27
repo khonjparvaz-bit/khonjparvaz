@@ -480,8 +480,10 @@ async function searchAlibabaFlights(query) {
         ? (el.parentElement?.innerText || '') : '';
       const primary = [el.name, el.id, el.placeholder, el.getAttribute('aria-label'), labels, labelledBy]
         .filter(Boolean).join(' ');
+      const idCount = el.id ? document.querySelectorAll('input[id="' + CSS.escape(el.id) + '"],select[id="' + CSS.escape(el.id) + '"],textarea[id="' + CSS.escape(el.id) + '"]').length : 0;
+      const nameCount = el.name ? document.querySelectorAll('input[name="' + CSS.escape(el.name) + '"],select[name="' + CSS.escape(el.name) + '"],textarea[name="' + CSS.escape(el.name) + '"]').length : 0;
       return { domIndex, tag: el.tagName.toLowerCase(), type: el.type || '', value: el.value || '',
-        name: el.name || '', id: el.id || '', placeholder: el.getAttribute('placeholder') || '',
+        name: el.name || '', id: el.id || '', idCount, nameCount, placeholder: el.getAttribute('placeholder') || '',
         ariaLabel: el.getAttribute('aria-label') || '', autocomplete: el.getAttribute('autocomplete') || '',
         label: [labels, labelledBy].filter(Boolean).join(' '),
         visible: Boolean(el.getClientRects().length), disabled: el.disabled, readonly: Boolean(el.readOnly || el.hasAttribute('readonly')),
@@ -658,14 +660,16 @@ async function searchAlibabaFlights(query) {
   // airport becomes the destination). Fall back to the live index only when
   // the field has no stable id/name, and require uniqueness for stable keys.
   const locatorFor = field => {
+    // IDs and names are not reliable identities on supplier pages: responsive
+    // tabs sometimes duplicate them. Use a semantic selector only when the
+    // live DOM snapshot proved it unique; otherwise use the freshly detected
+    // position in the combined control list.
     const tag = ['input','select','textarea'].includes(field?.tag) ? field.tag : 'input';
-    if (field?.id) {
-      const byId = supplierFrame.locator(`${tag}[id=${JSON.stringify(String(field.id))}]`);
-      return byId;
+    if (field?.id && field.idCount === 1) {
+      return supplierFrame.locator(`${tag}[id=${JSON.stringify(String(field.id))}]`);
     }
-    if (field?.name) {
-      const byName = supplierFrame.locator(`${tag}[name=${JSON.stringify(String(field.name))}]`);
-      return byName;
+    if (field?.name && field.nameCount === 1) {
+      return supplierFrame.locator(`${tag}[name=${JSON.stringify(String(field.name))}]`);
     }
     return supplierFrame.locator('input,select,textarea').nth(field.domIndex);
   };
