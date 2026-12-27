@@ -666,7 +666,7 @@ async function searchAlibabaFlights(query) {
   // nth() locator can silently point at the other route field (e.g. origin
   // airport becomes the destination). Fall back to the live index only when
   // the field has no stable id/name, and require uniqueness for stable keys.
-  const locatorFor = field => {
+  const locatorFor = async field => {
     // IDs and names are not reliable identities on supplier pages: responsive
     // tabs sometimes duplicate them. Use a semantic selector only when the
     // live DOM snapshot proved it unique; otherwise use the freshly detected
@@ -698,7 +698,7 @@ async function searchAlibabaFlights(query) {
       if (!currentField || !currentField.visible || currentField.disabled || currentField.readonly) {
         throw new Error('فیلد ' + role + ' در فرم زنده قابل استفاده نیست؛ جست‌وجو متوقف شد.');
       }
-      const input = locatorFor(currentField);
+      const input = await locatorFor(currentField);
       await input.waitFor({ state: 'visible', timeout: 5000 });
       await input.fill(city, { timeout: 8000 });
 
@@ -808,8 +808,8 @@ async function searchAlibabaFlights(query) {
               const live = await readFields();
               const activeRoleField = getRouteFields(live)[role];
               const activeValue = normalizeSupplierText(activeRoleField
-                ? await locatorFor(activeRoleField).inputValue().catch(() => '') : '');
-              const activeState = activeRoleField ? await locatorFor(activeRoleField).evaluate(el => {
+                ? await (await locatorFor(activeRoleField)).inputValue().catch(() => '') : '');
+              const activeState = activeRoleField ? await (await locatorFor(activeRoleField)).evaluate(el => {
                 let root = el;
                 for (let depth = 0; depth < 5 && root.parentElement; depth++) {
                   const parent = root.parentElement;
@@ -847,7 +847,7 @@ async function searchAlibabaFlights(query) {
       const afterFields = await readFields();
       const afterField = getRouteFields(afterFields)[role];
       const selectedValue = normalizeSupplierText(afterField
-        ? await locatorFor(afterField).inputValue().catch(() => '') : '');
+        ? await (await locatorFor(afterField)).inputValue().catch(() => '') : '');
       lastDiagnostics = {
         requested: city, role, attempt: attempt + 1, scope, linkage,
         clickedSuggestion: clickedLabel, selected: selectedValue,
@@ -856,7 +856,7 @@ async function searchAlibabaFlights(query) {
           name: afterField.name, label: afterField.text } : null
       };
       if (afterField && cityMatchScore(selectedValue, city) >= 90) return;
-      if (afterField) await locatorFor(afterField).fill('', { timeout: 3000 }).catch(() => {});
+      if (afterField) await (await locatorFor(afterField)).fill('', { timeout: 3000 }).catch(() => {});
       await page.waitForTimeout(300);
     }
     throw new Error('انتخاب واقعی شهر در فهرست متصل به فیلد تأیید نشد؛ جست‌وجو متوقف شد. ' +
@@ -922,7 +922,7 @@ async function searchAlibabaFlights(query) {
   const passenger = fields.find(f => f.visible && !f.disabled && !f.readonly &&
     /مسافر|passenger|adult/.test(f.text));
   if (passenger && query.passengers) {
-    const p = locatorFor(passenger);
+    const p = await locatorFor(passenger);
     // Re-check the live element immediately before interaction: Alibaba can
     // re-render controls and expose readonly display inputs for passenger count.
     const editable = await p.evaluate(el => !el.disabled && !el.readOnly &&
@@ -938,7 +938,7 @@ async function searchAlibabaFlights(query) {
   // re-rendering. Some supplier autocomplete components clear the first city
   // when the second city is selected. Repair the destination first and the
   // origin last, then read both live values again before submitting.
-  const routeValue = async field => normalizeSupplierText(await locatorFor(field).inputValue().catch(() => ''));
+  const routeValue = async field => normalizeSupplierText(await (await locatorFor(field)).inputValue().catch(() => ''));
   const cityMatches = (actual, requested) => cityMatchScore(actual, requested) >= 90;
 
   let originValue = '';
