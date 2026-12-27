@@ -821,17 +821,18 @@ async function searchAlibabaFlights(query) {
           locatorNameCount:el.name?document.querySelectorAll('input[name="'+CSS.escape(el.name)+'"]').length:null};
       });
   }).catch(error => ({inspectionError:String(error).slice(0,250)}));
-  await fillCity(routeFields.origin, query.origin, 'origin');
-  routeAttemptDiagnostics.push({step:'origin-initial',fields:await inspectRouteDom()});
-  // Re-read after the first autocomplete selection; supplier widgets may
-  // re-render and change input indexes.
-  fields = await readFields();
-  routeFields = getRouteFields(fields);
-  if (!routeFields.destination || routeFields.destination.domIndex === routeFields.origin.domIndex) {
-    throw new Error('پس از انتخاب مبدأ، فیلد مقصد در فرم تأمین‌کننده پیدا نشد؛ جست‌وجو اجرا نشد.');
-  }
+  // Alibaba exposes the same data-dropdown-id on both city inputs.
+  // Commit destination first and origin last, then verify both values.
   await fillCity(routeFields.destination, query.destination, 'destination');
   routeAttemptDiagnostics.push({step:'destination-initial',fields:await inspectRouteDom()});
+  fields = await readFields();
+  routeFields = getRouteFields(fields);
+  if (!routeFields.origin || !routeFields.destination ||
+      routeFields.origin.domIndex === routeFields.destination.domIndex) {
+    throw new Error('پس از انتخاب مقصد، دو فیلد مستقل مسیر در فرم تأمین‌کننده پیدا نشد؛ جست‌وجو اجرا نشد.');
+  }
+  await fillCity(routeFields.origin, query.origin, 'origin');
+  routeAttemptDiagnostics.push({step:'origin-initial',fields:await inspectRouteDom()});
 
   fields = await readFields();
   const departure = findField(fields, /تاریخ.*رفت|رفت.*تاریخ|departure.?date|start.?date|تاریخ پرواز/, -1) ||
@@ -894,19 +895,18 @@ async function searchAlibabaFlights(query) {
       break;
     }
 
-    // Alibaba's live form has shown the destination being cleared when the
-    // origin autocomplete commits. Preserve the observed dependency order:
-    // select/repair origin first, then destination, and verify both afterward.
-    if (!originMatches) {
-      await fillCity(routeFields.origin, query.origin, 'origin');
+    // The live DOM shows the destination survives while the origin is blank.
+    // Recommit destination first and origin last, then verify both values.
+    if (!destinationMatches) {
+      await fillCity(routeFields.destination, query.destination, 'destination');
     }
-    routeAttemptDiagnostics.push({step:'after-origin-repair',attempt:repairAttempt+1,fields:await inspectRouteDom()});
+    routeAttemptDiagnostics.push({step:'after-destination-repair',attempt:repairAttempt+1,fields:await inspectRouteDom()});
 
     fields = await readFields();
     routeFields = getRouteFields(fields);
     if (!routeFields.origin || !routeFields.destination ||
         routeFields.origin.domIndex === routeFields.destination.domIndex) {
-      throw new Error('پس از انتخاب مبدأ، فیلدهای مستقل مسیر دوباره قابل شناسایی نبودند؛ جست‌وجو اجرا نشد.');
+      throw new Error('پس از انتخاب مقصد، فیلدهای مستقل مسیر دوباره قابل شناسایی نبودند؛ جست‌وجو اجرا نشد.');
     }
 
     originValue = await routeValue(routeFields.origin);
@@ -914,11 +914,10 @@ async function searchAlibabaFlights(query) {
     originMatches = cityMatches(originValue, query.origin);
     destinationMatches = cityMatches(destinationValue, query.destination);
 
-    // Commit destination last so the origin selection cannot erase it.
-    if (!destinationMatches) {
-      await fillCity(routeFields.destination, query.destination, 'destination');
+    if (!originMatches) {
+      await fillCity(routeFields.origin, query.origin, 'origin');
     }
-    routeAttemptDiagnostics.push({step:'after-destination-repair',attempt:repairAttempt+1,fields:await inspectRouteDom()});
+    routeAttemptDiagnostics.push({step:'after-origin-repair',attempt:repairAttempt+1,fields:await inspectRouteDom()});
 
     await page.waitForTimeout(500);
     fields = await readFields();
