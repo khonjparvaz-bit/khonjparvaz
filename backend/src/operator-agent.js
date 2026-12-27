@@ -705,143 +705,76 @@ async function searchAlibabaFlights(query) {
       // Prefer the listbox explicitly connected to this input. A page-wide
       // autocomplete search can accidentally select a stale/hidden option
       // belonging to another field.
-      const linkage = await input.evaluate(el => ({
-        id: el.id || '',
-        name: el.name || '',
-        controls: (el.getAttribute('aria-controls') || '').split(/\s+/).filter(Boolean),
-        owns: (el.getAttribute('aria-owns') || '').split(/\s+/).filter(Boolean),
-        active: el.getAttribute('aria-activedescendant') || '',
-        expanded: el.getAttribute('aria-expanded') || '',
-        role: el.getAttribute('role') || '',
+      // Alibaba reuses one dropdown id for both route fields. Keep the
+      // exact route input focused and commit only the suggestion made active
+      // by that input; never click a page-wide or stale suggestion locator.
+      await input.click({ timeout: 4000 });
+      const focusState = await input.evaluate(el => ({
+        focused: document.activeElement === el,
+        field: el.closest('[data-test="origin"],[data-test="destination"]')?.getAttribute('data-test') || '',
+        dropdownId: el.getAttribute('data-dropdown-id') || '',
         value: el.value || ''
-      })).catch(() => ({}));
-      const dropdownId = await input.getAttribute('data-dropdown-id').catch(() => '');
-      // Alibaba links its autocomplete popup through data-dropdown-id rather
-      // than aria-controls/aria-owns. Without this relation the agent falls
-      // back to page-wide options and can miss the origin's own suggestions.
-      const linkedIds = [...new Set([...(linkage.controls || []), ...(linkage.owns || []),
-        ...(dropdownId ? [dropdownId] : [])])];
-      let suggestions = null;
-      let scope = 'linked-listbox';
-      for (const id of linkedIds) {
-        const list = supplierFrame.locator('[id=' + JSON.stringify(id) + ']');
-        if (await list.count().catch(() => 0)) {
-          const options = list.locator('[role="option"],li,[data-value],[data-test*="option"],.a-dropdown__item,.a-select-option');
-          if (await options.count().catch(() => 0)) { suggestions = options; break; }
+      })).catch(() => ({ focused:false, field:'', dropdownId:'', value:'' }));
+      if (!focusState.focused || focusState.field !== role ||
+          normalizeSupplierText(focusState.value) !== normalizeSupplierText(city)) {
+        throw new Error('فوکوس یا هویت فیلد ' + role + ' پس از ورود شهر تأیید نشد؛ جست‌وجو متوقف شد. ' +
+          JSON.stringify({ role, focusState }));
+      }
+      const dropdown = focusState.dropdownId
+        ? supplierFrame.locator('[id=' + JSON.stringify(focusState.dropdownId) + ']')
+        : null;
+      let optionCount = 0;
+      if (dropdown) {
+        for (let wait = 0; wait < 20; wait++) {
+          optionCount = await dropdown.locator('[role="option"],li,[data-value],.a-dropdown__item,.a-select-option').count().catch(() => 0);
+          if (optionCount) break;
+          await page.waitForTimeout(250);
         }
       }
-      if (!suggestions) {
-        scope = 'visible-role-options-fallback';
-        suggestions = supplierFrame.locator('[role="option"]:visible,[role="listbox"] [role="option"]:visible');
-      }
-
-      // Wait for the suggestion set to appear and stop changing before ranking.
-      let count = 0, previousCount = -1, stable = 0;
-      for (let wait = 0; wait < 16; wait++) {
-        count = await suggestions.count().catch(() => 0);
-        if (count > 0 && count === previousCount) stable++;
-        else stable = 0;
-        if (stable >= 2) break;
-        previousCount = count;
-        await page.waitForTimeout(250);
-      }
-      const ranked = [];
       const optionDiagnostics = [];
-      for (let i = 0; i < Math.min(count, 40); i++) {
-        const option = suggestions.nth(i);
-        const info = await option.evaluate(el => ({
-          text: (el.innerText || el.textContent || '').replace(/\s+/g,' ').trim(),
-          tag: el.tagName.toLowerCase(),
-          role: el.getAttribute('role') || '',
-          selected: el.getAttribute('aria-selected') || '',
-          value: el.getAttribute('data-value') || ''
-        })).catch(() => null);
-        if (!info || !info.text || info.text.length > 180) continue;
-        optionDiagnostics.push(info);
-        const score = cityMatchScore(info.text, city);
-        if (score >= 90) ranked.push({ option, label: info.text, score, index: i });
-      }
-      ranked.sort((a,b) => b.score-a.score || a.label.length-b.label.length);
-
-      let clickedLabel = '';
-      if (ranked.length === 1 || (ranked.length > 1 &&
-          (ranked[0].score > ranked[1].score ||
-           normalizeSupplierText(ranked[0].label) === normalizeSupplierText(ranked[1].label)))) {
-        const target = ranked[0].option;
-        // First commit through the currently focused input's keyboard so the
-        // supplier autocomplete applies the option to the active route field.
-        // The popup id is shared by Alibaba's origin/destination inputs, so a
-        // detached or globally resolved option click can otherwise affect the
-        // wrong field or leave the typed text uncommitted.
-        let committedByKeyboard = false;
-        try {
-          const activeInput = supplierFrame.locator('input:focus');
-          if (await activeInput.count() === 1) {
-            // Do not assume the DOM option index equals the keyboard index:
-            // Alibaba renders nested/duplicated option nodes in one shared
-            // dropdown for both route fields. Walk the focused input's active
-            // suggestion and compare its live label before pressing Enter.
-            let matchedActiveSuggestion = false;
-            for (let step = 0; step < Math.min(Math.max(count, 1), 16); step++) {
-              await activeInput.press('ArrowDown', { timeout: 1500 });
-              const activeSuggestionText = await activeInput.evaluate(el => {
-                const clean = node => String(node?.innerText || node?.textContent || '').replace(/\\s+/g,' ').trim();
-                const activeId = el.getAttribute('aria-activedescendant') || '';
-                if (activeId) {
-                  const activeNode = el.ownerDocument.getElementById(activeId);
-                  if (activeNode) return clean(activeNode);
-                }
-                const dropdownId = el.getAttribute('data-dropdown-id') || '';
-                const popup = dropdownId ? el.ownerDocument.getElementById(dropdownId) : null;
-                if (!popup) return '';
-                const active = popup.querySelector('[aria-selected="true"],[aria-current="true"],[data-active="true"],.is-active,.active');
-                return clean(active);
-              }).catch(() => '');
-              if (activeSuggestionText && cityMatchScore(activeSuggestionText, city) >= 90) {
-                matchedActiveSuggestion = true;
-                break;
-              }
-            }
-            if (matchedActiveSuggestion) {
-              await activeInput.press('Enter', { timeout: 2500 });
-              await page.waitForTimeout(450);
-              const live = await readFields();
-              const activeRoleField = getRouteFields(live)[role];
-              const activeValue = normalizeSupplierText(activeRoleField
-                ? await (await locatorFor(activeRoleField)).inputValue().catch(() => '') : '');
-              const activeState = activeRoleField ? await (await locatorFor(activeRoleField)).evaluate(el => {
-                let root = el;
-                for (let depth = 0; depth < 5 && root.parentElement; depth++) {
-                  const parent = root.parentElement;
-                  if (parent.querySelectorAll('input,select,textarea').length > 1) break;
-                  root = parent;
-                }
-                return { invalid: /invalid|error/i.test(String(root.className || '')),
-                  className: String(root.className || '') };
-              }).catch(() => ({ invalid: false, className: '' })) : { invalid: false, className: '' };
-              committedByKeyboard = activeValue === normalizeSupplierText(city) && !activeState.invalid;
-            }
+      let committed = false;
+      // Navigate the live popup with the route input itself. Read the active
+      // option from that same popup after each keypress and commit only an
+      // exact city match. This avoids shared-popup options being attributed to
+      // the other field.
+      for (let step = 0; step < Math.min(Math.max(optionCount, 1), 20); step++) {
+        const stillFocused = await input.evaluate((el, expectedRole) =>
+          document.activeElement === el &&
+          el.closest('[data-test="origin"],[data-test="destination"]')?.getAttribute('data-test') === expectedRole
+        , role).catch(() => false);
+        if (!stillFocused) break;
+        await input.press('ArrowDown', { timeout: 2000 }).catch(() => {});
+        const activeText = await input.evaluate(el => {
+          const clean = node => String(node?.innerText || node?.textContent || '')
+            .replace(/\s+/g, ' ').trim();
+          const popupId = el.getAttribute('data-dropdown-id') || '';
+          const activeId = el.getAttribute('aria-activedescendant') || '';
+          const byId = activeId ? el.ownerDocument.getElementById(activeId) : null;
+          const popup = popupId ? el.ownerDocument.getElementById(popupId) : null;
+          const active = popup?.querySelector(
+            '[aria-selected="true"],[aria-current="true"],[data-active="true"],.is-active,.active'
+          );
+          return clean(byId || active);
+        }).catch(() => '');
+        if (activeText) optionDiagnostics.push(activeText.slice(0,120));
+        if (activeText && cityMatchScore(activeText, city) >= 90) {
+          await input.press('Enter', { timeout: 2500 });
+          await page.waitForTimeout(500);
+          const committedFields = await readFields();
+          const committedField = getRouteFields(committedFields)[role];
+          const committedValue = normalizeSupplierText(committedField
+            ? await (await locatorFor(committedField)).inputValue().catch(() => '') : '');
+          const committedRole = committedField?.supplierRole || '';
+          if (committedValue === normalizeSupplierText(city) && committedRole === role) {
+            committed = true;
+            break;
           }
-        } catch {}
-        let clicked = committedByKeyboard;
-        if (!clicked) {
-          clicked = await target.scrollIntoViewIfNeeded({ timeout: 3000 })
-            .then(() => target.click({ timeout: 5000 })).then(() => true).catch(() => false);
-          if (clicked) await page.waitForTimeout(450);
-        }
-        if (clicked) {
-          clickedLabel = normalizeSupplierText(ranked[0].label);
-        }
-      } else if (linkage.active) {
-        // Only use the active-descendant when it belongs to the exact requested city.
-        const active = supplierFrame.locator('[id=' + JSON.stringify(linkage.active) + ']');
-        const activeText = await active.innerText().catch(() => '');
-        if (cityMatchScore(activeText, city) >= 90) {
-          await active.click({ timeout: 4000 }).catch(() => {});
-          clickedLabel = normalizeSupplierText(activeText);
         }
       }
-
+      if (!committed) {
+        lastDiagnostics = { requested:city, role, focusState, optionCount,
+          activeOptions:optionDiagnostics.slice(0,12) };
+      }
       // The DOM node may have been replaced by the autocomplete commit.
       // Re-detect by semantic role, never trust the pre-click index.
       const afterFields = await readFields();
