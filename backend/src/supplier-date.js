@@ -1,7 +1,7 @@
 'use strict';
 
 async function setSupplierDate(page, field, dateValue, readFields, locatorFor) {
-  const input = locatorFor(field);
+  const input = await locatorFor(field);
   const readonly = await input.evaluate(el => el.readOnly || el.hasAttribute('readonly')).catch(() => false);
   if (!readonly) {
     await input.fill(dateValue, { timeout: 5000 });
