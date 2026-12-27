@@ -363,7 +363,7 @@ async function performOperatorAction(id, action) {
         if (!hit) return null;
         const control = hit.closest('button,a,input[type="submit"],input[type="button"],[role="button"]') || hit;
         const label = [control.innerText, control.textContent, control.getAttribute('aria-label'),
-          control.getAttribute('title'), control.value].filter(Boolean).join(' ').replace(/\\s+/g, ' ').trim().slice(0, 500);
+          control.getAttribute('title'), control.value].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim().slice(0, 500);
         const href = control.getAttribute('href') || '';
         const formAction = control.form?.getAttribute('action') || '';
         return { label, href, formAction, tag: control.tagName.toLowerCase(),
@@ -968,7 +968,7 @@ async function searchAlibabaFlights(query) {
             return {
               tag: node.tagName.toLowerCase(),
               role: node.getAttribute('role') || '',
-              label: String(node.innerText || node.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 100),
+              label: String(node.innerText || node.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 100),
               className: typeof node.className === 'string' ? node.className.slice(0, 140) : '',
               id: node.id || '',
               ariaControls: node.getAttribute('aria-controls') || '',
@@ -1050,8 +1050,8 @@ async function searchAlibabaFlights(query) {
       const linkage = await input.evaluate(el => ({
         id: el.id || '',
         name: el.name || '',
-        controls: (el.getAttribute('aria-controls') || '').split(/\\s+/).filter(Boolean),
-        owns: (el.getAttribute('aria-owns') || '').split(/\\s+/).filter(Boolean),
+        controls: (el.getAttribute('aria-controls') || '').split(/\s+/).filter(Boolean),
+        owns: (el.getAttribute('aria-owns') || '').split(/\s+/).filter(Boolean),
         active: el.getAttribute('aria-activedescendant') || '',
         expanded: el.getAttribute('aria-expanded') || '',
         role: el.getAttribute('role') || '',
@@ -1087,7 +1087,7 @@ async function searchAlibabaFlights(query) {
       for (let i = 0; i < Math.min(count, 40); i++) {
         const option = suggestions.nth(i);
         const info = await option.evaluate(el => ({
-          text: (el.innerText || el.textContent || '').replace(/\\s+/g,' ').trim(),
+          text: (el.innerText || el.textContent || '').replace(/\s+/g,' ').trim(),
           tag: el.tagName.toLowerCase(),
           role: el.getAttribute('role') || '',
           selected: el.getAttribute('aria-selected') || '',
@@ -1163,7 +1163,7 @@ async function searchAlibabaFlights(query) {
         return {index,id:el.id||'',name:el.name||'',placeholder:el.getAttribute('placeholder')||'',
           value:el.value||'',attrs,rootTag:root.tagName.toLowerCase(),
           rootClass:typeof root.className==='string'?root.className.slice(0,160):'',
-          rootText:String(root.innerText||root.textContent||'').replace(/\\s+/g,' ').trim().slice(0,350),
+          rootText:String(root.innerText||root.textContent||'').replace(/\s+/g,' ').trim().slice(0,350),
           rootHtml:String(root.outerHTML||'').slice(0,900),
           locatorIdCount:el.id?document.querySelectorAll('input[id="'+CSS.escape(el.id)+'"]').length:null,
           locatorNameCount:el.name?document.querySelectorAll('input[name="'+CSS.escape(el.name)+'"]').length:null};
