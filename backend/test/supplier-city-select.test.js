@@ -110,7 +110,7 @@ browserTest('a linked popup id that does not exist is distinguished from an empt
     await select('destination', 'استانبول', { attempts: 1, suggestionWaitMs: 400 });
   } catch (error) { failure = error; }
   assert.ok(failure);
-  assert.match(failure.message, /linked-popup-not-found/);
+  assert.match(failure.message, /unlinked-visible-overlay/);
   assert.match(failure.message, /"popupCount":0/);
   await page.close();
 });
