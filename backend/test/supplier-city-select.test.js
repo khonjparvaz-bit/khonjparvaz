@@ -99,6 +99,42 @@ browserTest('typed text without a matching suggestion is rejected and nothing is
   assert.equal(v.submitted, 0);
   await page.close();
 });
+browserTest('Alibaba portal dropdown without ARIA linkage is selected only when aligned to destination input', async () => {
+  const { page, select, values } = await openForm();
+  await page.evaluate(() => {
+    const input = document.querySelector('#international-form [data-test="destination"] input');
+    input.removeAttribute('data-dropdown-id');
+    input.addEventListener('input', () => {
+      const linked = document.getElementById('route-popup');
+      linked.innerHTML = '';
+      document.querySelectorAll('.v-dropdown.is-open').forEach(el => el.remove());
+      const rect = input.getBoundingClientRect();
+      const dropdown = document.createElement('div');
+      dropdown.className = 'v-dropdown pretty-scroll is-open';
+      Object.assign(dropdown.style, { position: 'absolute', left: rect.left + 'px',
+        top: rect.bottom + 'px', width: rect.width + 'px', zIndex: '9999' });
+      const card = document.createElement('div');
+      card.className = 'a-card is-flat overflow-auto h-full py-1';
+      const list = document.createElement('ul');
+      list.className = 'a-menu pretty-scroll';
+      const row = document.createElement('li');
+      row.textContent = 'استانبول';
+      row.addEventListener('click', () => {
+        input.value = 'استانبول';
+        window.model.destination = 'استانبول';
+        dropdown.remove();
+      });
+      list.appendChild(row); card.appendChild(list); dropdown.appendChild(card);
+      document.body.appendChild(dropdown);
+    });
+  });
+  await select('destination', 'استانبول');
+  const v = await values();
+  assert.equal(v.destination, 'استانبول');
+  assert.equal(v.model.destination, 'استانبول');
+  assert.equal(v.submitted, 0);
+  await page.close();
+});
 browserTest('a linked popup id that does not exist is distinguished from an empty suggestion list', async () => {
   const { page, select } = await openForm();
   await page.evaluate(() => {
