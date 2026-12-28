@@ -23,7 +23,7 @@ function isCityCommitted({ suggestionAccepted, value, city, invalid = false, fie
 
 async function readPopupOptions(popup) {
   return popup.locator(OPTION_SELECTOR).evaluateAll((nodes, selector) => nodes.map((node, index) => {
-    const clean = value => String(value || '').replace(/\\s+/g, ' ').trim();
+    const clean = value => String(value || '').replace(/\s+/g, ' ').trim();
     const rect = node.getBoundingClientRect();
     const style = getComputedStyle(node);
     const text = clean(node.innerText || node.textContent);
@@ -75,7 +75,7 @@ async function selectSupplierCity({ page, frame, resolveInput, role, city, attem
         if (picked.choice) {
           const row = popup.locator(OPTION_SELECTOR).nth(picked.choice.index);
           const liveText = await row.evaluate(node =>
-            String(node.innerText || node.textContent || '').replace(/\\s+/g, ' ').trim()).catch(() => null);
+            String(node.innerText || node.textContent || '').replace(/\s+/g, ' ').trim()).catch(() => null);
           if (liveText === picked.choice.text) {
             const clicked = await row.click({ timeout: 2000 }).then(() => true, () => false);
             if (clicked) { accepted = picked.choice.text; method = 'suggestion-click'; break; }
@@ -91,7 +91,7 @@ async function selectSupplierCity({ page, frame, resolveInput, role, city, attem
       if (!live.focused) break;
       await input.press('ArrowDown', { timeout: 2000 }).catch(() => {});
       const activeText = await input.evaluate(el => {
-        const clean = node => String(node?.innerText || node?.textContent || '').replace(/\\s+/g, ' ').trim();
+        const clean = node => String(node?.innerText || node?.textContent || '').replace(/\s+/g, ' ').trim();
         const popupId = el.getAttribute('data-dropdown-id') || el.getAttribute('aria-controls') || '';
         const activeId = el.getAttribute('aria-activedescendant') || '';
         const byId = activeId ? document.getElementById(activeId) : null;
