@@ -159,5 +159,15 @@ function extractPricedFlightBlocks(blocks) {
 
 module.exports = {
   normalizeSupplierText, cityAliasValues, visibleResultsMatchRoute, cityCandidateInfo,
-  cityMatchScore, scoreRouteField, detectRouteFields, extractPricedFlightBlocks
+// When one route field is already correct, repair only the missing field last.
+ // Re-selecting the already-correct field can clear the other value in Alibaba's
+ // shared autocomplete widget. If neither field is correct, keep the cautious
+ // destination-then-origin sequence and verify both values after each commit.
+function routeRepairOrder(originMatches, destinationMatches) {
+  if (originMatches && !destinationMatches) return ['destination'];
+  if (destinationMatches && !originMatches) return ['origin'];
+  return ['destination', 'origin'];
+}
+
+  cityMatchScore, scoreRouteField, detectRouteFields, extractPricedFlightBlocks, routeRepairOrder
 };
