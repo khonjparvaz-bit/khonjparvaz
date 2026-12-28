@@ -736,11 +736,60 @@ async function searchAlibabaFlights(query) {
       }
       const optionDiagnostics = [];
       let committed = false;
-      // Navigate the live popup with the route input itself. Read the active
-      // option from that same popup after each keypress and commit only an
-      // exact city match. This avoids shared-popup options being attributed to
-      // the other field.
-      for (let step = 0; step < Math.min(Math.max(optionCount, 1), 20); step++) {
+      // First inspect only visible options inside the popup linked to the
+      // currently focused route input. Alibaba's popup can render clickable
+      // rows without aria-selected/active classes, so keyboard active-state
+      // inspection alone can miss valid suggestions and leave the input text
+      // uncommitted. A DOM click is allowed only for one unique best city
+      // match inside this exact linked popup, while the same route input is
+      // still focused; the selected input value is verified afterwards.
+      if (dropdown && optionCount) {
+        const optionSelector = '[role="option"],li,[data-value],.a-dropdown__item,.a-select-option';
+        const popupOptions = await dropdown.locator(optionSelector).evaluateAll(nodes =>
+          nodes.map((node, index) => {
+            const rect = node.getBoundingClientRect();
+            const style = getComputedStyle(node);
+            const text = String(node.innerText || node.textContent || '').replace(/\\s+/g, ' ').trim();
+            const hasCandidateChild = Array.from(node.querySelectorAll(optionSelector)).some(child =>
+              String(child.innerText || child.textContent || '').replace(/\\s+/g, ' ').trim() === text);
+            return { index, text, visible: rect.width > 0 && rect.height > 0 &&
+              style.display !== 'none' && style.visibility !== 'hidden', hasCandidateChild,
+              tag: node.tagName.toLowerCase(), className: typeof node.className === 'string' ? node.className.slice(0,100) : '' };
+          })
+        ).catch(() => []);
+        const candidates = popupOptions.filter(item => item.visible && item.text && !item.hasCandidateChild)
+          .map(item => ({ ...item, score: cityMatchScore(item.text, city) }))
+          .filter(item => item.score >= 90);
+        const bestScore = candidates.length ? Math.max(...candidates.map(item => item.score)) : -1;
+        const best = candidates.filter(item => item.score === bestScore);
+        if (best.length === 1) {
+          const stillFocused = await input.evaluate((el, expectedRole) =>
+            document.activeElement === el &&
+            el.closest('[data-test="origin"],[data-test="destination"]')?.getAttribute('data-test') === expectedRole
+          , role).catch(() => false);
+          if (stillFocused) {
+            const option = dropdown.locator(optionSelector).nth(best[0].index);
+            await option.click({ timeout: 3000 }).catch(() => {});
+            await page.waitForTimeout(500);
+            const committedFields = await readFields();
+            const committedField = getRouteFields(committedFields)[role];
+            const committedValue = normalizeSupplierText(committedField
+              ? await (await locatorFor(committedField)).inputValue().catch(() => '') : '');
+            if (committedField?.supplierRole === role &&
+                cityMatchScore(committedValue, city) >= 90) {
+              committed = true;
+              clickedLabel = normalizeSupplierText(best[0].text);
+            }
+          }
+        }
+        if (!committed) {
+          optionDiagnostics.push(...popupOptions.filter(item => item.visible).slice(0,12)
+            .map(item => item.text + (item.className ? ' [' + item.className + ']' : '')));
+        }
+      }
+      // Keyboard fallback still operates only through the focused route input.
+      // It is used when the linked popup did not expose one unique exact match.
+      for (let step = 0; !committed && step < Math.min(Math.max(optionCount, 1), 20); step++) {
         const stillFocused = await input.evaluate((el, expectedRole) =>
           document.activeElement === el &&
           el.closest('[data-test="origin"],[data-test="destination"]')?.getAttribute('data-test') === expectedRole
