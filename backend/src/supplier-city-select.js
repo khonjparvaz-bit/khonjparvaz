@@ -55,6 +55,45 @@ const inputState = input => input.evaluate(el => ({
   value: el.value || ''
 }));
 
+
+async function collectUnlinkedDropdowns(frame, input) {
+  const handle = await input.elementHandle();
+  if (!handle) return [];
+  return frame.evaluate((inputEl, optionSelector) => {
+    const clean = value => String(value || '').replace(/\\s+/g, ' ').trim();
+    const visible = el => {
+      const rect = el.getBoundingClientRect(), style = getComputedStyle(el);
+      return rect.width > 0 && rect.height > 0 && style.display !== 'none' &&
+        style.visibility !== 'hidden' && Number(style.opacity || 1) > 0;
+    };
+    const field = inputEl.getBoundingClientRect();
+    return Array.from(document.querySelectorAll('.v-dropdown.is-open')).map((el, index) => {
+      if (!visible(el)) return null;
+      const rect = el.getBoundingClientRect();
+      const overlap = Math.max(0, Math.min(field.right, rect.right) - Math.max(field.left, rect.left));
+      const verticalGap = rect.top > field.bottom ? rect.top - field.bottom :
+        field.top > rect.bottom ? field.top - rect.bottom : 0;
+      // Only inspect a dropdown that is horizontally aligned with and near
+      // the active route input. Never click a page-wide unrelated overlay.
+      if (overlap < Math.min(24, Math.min(field.width, rect.width) * 0.35) || verticalGap > 220) return null;
+      const options = Array.from(el.querySelectorAll(optionSelector)).map((node, optionIndex) => {
+        const nodeRect = node.getBoundingClientRect(), style = getComputedStyle(node);
+        const text = clean(node.innerText || node.textContent);
+        return {
+          index: optionIndex, text,
+          visible: nodeRect.width > 0 && nodeRect.height > 0 &&
+            style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity || 1) > 0,
+          hasCandidateChild: Array.from(node.querySelectorAll(optionSelector))
+            .some(child => clean(child.innerText || child.textContent) === text),
+          className: typeof node.className === 'string' ? node.className.slice(0, 100) : '',
+          tag: node.tagName.toLowerCase(), role: node.getAttribute('role') || ''
+        };
+      });
+      return { index, text: clean(el.innerText || el.textContent).slice(0, 240), options };
+    }).filter(Boolean);
+  }, handle, OPTION_SELECTOR).catch(() => []);
+}
+
 async function inspectUnlinkedOverlays(frame) {
   return frame.evaluate(() => {
     const clean = value => String(value || '').replace(/\s+/g, ' ').trim();
@@ -121,7 +160,8 @@ async function selectSupplierCity({ page, frame, resolveInput, role, city, attem
       rawOptionCount: 0,
       visibleOptionCount: 0,
       readError: '',
-      unlinkedOverlays: []
+      unlinkedOverlays: [],
+      unlinkedDropdowns: []
     };
     const deadline = Date.now() + suggestionWaitMs;
     while (!accepted && Date.now() < deadline) {
@@ -161,8 +201,40 @@ async function selectSupplierCity({ page, frame, resolveInput, role, city, attem
       } else {
         reason = 'no-linked-popup';
       }
+      // Alibaba may render its autocomplete in a portal (.v-dropdown.is-open)
+      // without linking it through aria-controls/data-dropdown-id. Associate it
+      // geometrically with the active input, then require one unique city match.
+      if (!accepted) {
+        const dropdowns = await collectUnlinkedDropdowns(frame, input);
+        popupDiagnostics.unlinkedDropdowns = dropdowns.map(item => ({
+          index: item.index, text: item.text,
+          rawOptionCount: item.options.length,
+          visibleOptionCount: item.options.filter(option => option.visible && option.text).length
+        }));
+        const matches = dropdowns.map(item => ({ item, picked: pickCitySuggestion(item.options, city) }))
+          .filter(entry => entry.picked.choice);
+        if (matches.length === 1) {
+          const { item, picked } = matches[0];
+          const liveDropdowns = frame.locator('.v-dropdown.is-open');
+          const dropdown = liveDropdowns.nth(item.index);
+          const liveOptions = await readPopupOptions(dropdown).catch(() => []);
+          const livePick = pickCitySuggestion(liveOptions, city);
+          if (livePick.choice && livePick.choice.text === picked.choice.text) {
+            const row = dropdown.locator(OPTION_SELECTOR).nth(livePick.choice.index);
+            const liveText = await row.evaluate(node =>
+              String(node.innerText || node.textContent || '').replace(/\\s+/g, ' ').trim()
+            ).catch(() => '');
+            if (liveText === picked.choice.text) {
+              const clicked = await row.click({ timeout: 2500 }).then(() => true, () => false);
+              if (clicked) { accepted = liveText; method = 'geometric-unlinked-dropdown-click'; reason = 'unique-unlinked-dropdown-match'; }
+            }
+          }
+        } else if (matches.length > 1) {
+          reason = 'ambiguous-unlinked-dropdowns';
+        }
+      }
       popupDiagnostics.unlinkedOverlays = await inspectUnlinkedOverlays(frame);
-      if (popupDiagnostics.unlinkedOverlays.some(item => item.text)) {
+      if (!accepted && popupDiagnostics.unlinkedOverlays.some(item => item.text)) {
         if (!popupDiagnostics.popupCount || popupDiagnostics.rawOptionCount === 0) reason = 'unlinked-visible-overlay';
       }
       await page.waitForTimeout(200);
