@@ -6,7 +6,7 @@ function getChromium() { return require('playwright').chromium; }
 
 const {
   normalizeSupplierText, cityAliasValues, visibleResultsMatchRoute, cityCandidateInfo,
-  cityMatchScore, scoreRouteField, detectRouteFields, extractPricedFlightBlocks
+  cityMatchScore, scoreRouteField, detectRouteFields, extractPricedFlightBlocks, routeRepairOrder
 } = require('./supplier-search-utils');
 const { setSupplierDate } = require('./supplier-date');
 
@@ -950,29 +950,32 @@ async function searchAlibabaFlights(query) {
       break;
     }
 
-    // The live DOM shows the destination survives while the origin is blank.
-    // Recommit destination first and origin last, then verify both values.
-    if (!destinationMatches) {
-      await fillCity(routeFields.destination, query.destination, 'destination');
+    // Repair only the field that is currently wrong when the other field
+    // already matches. Alibaba's shared autocomplete can clear the first
+    // selection when the second field is committed; re-selecting a correct
+    // field last was causing a loop where Tehran survived and Istanbul became
+    // blank on every attempt. Preserve the good value and repair the missing
+    // one last. If both are wrong, use the conservative two-field sequence.
+    const repairOrder = routeRepairOrder(originMatches, destinationMatches);
+    for (const role of repairOrder) {
+      fields = await readFields();
+      routeFields = getRouteFields(fields);
+      if (!routeFields.origin || !routeFields.destination ||
+          routeFields.origin.domIndex === routeFields.destination.domIndex) {
+        throw new Error('پیش از اصلاح مسیر، فیلدهای مستقل مبدأ و مقصد دوباره قابل شناسایی نبودند؛ جست‌وجو اجرا نشد.');
+      }
+      originValue = await routeValue(routeFields.origin);
+      destinationValue = await routeValue(routeFields.destination);
+      originMatches = cityMatches(originValue, query.origin);
+      destinationMatches = cityMatches(destinationValue, query.destination);
+      if (role === 'origin' && !originMatches) {
+        await fillCity(routeFields.origin, query.origin, 'origin');
+      } else if (role === 'destination' && !destinationMatches) {
+        await fillCity(routeFields.destination, query.destination, 'destination');
+      }
+      routeAttemptDiagnostics.push({step:'after-'+role+'-repair',attempt:repairAttempt+1,
+        repairOrder,fields:await inspectRouteDom()});
     }
-    routeAttemptDiagnostics.push({step:'after-destination-repair',attempt:repairAttempt+1,fields:await inspectRouteDom()});
-
-    fields = await readFields();
-    routeFields = getRouteFields(fields);
-    if (!routeFields.origin || !routeFields.destination ||
-        routeFields.origin.domIndex === routeFields.destination.domIndex) {
-      throw new Error('پس از انتخاب مقصد، فیلدهای مستقل مسیر دوباره قابل شناسایی نبودند؛ جست‌وجو اجرا نشد.');
-    }
-
-    originValue = await routeValue(routeFields.origin);
-    destinationValue = await routeValue(routeFields.destination);
-    originMatches = cityMatches(originValue, query.origin);
-    destinationMatches = cityMatches(destinationValue, query.destination);
-
-    if (!originMatches) {
-      await fillCity(routeFields.origin, query.origin, 'origin');
-    }
-    routeAttemptDiagnostics.push({step:'after-origin-repair',attempt:repairAttempt+1,fields:await inspectRouteDom()});
 
     await page.waitForTimeout(500);
     fields = await readFields();
