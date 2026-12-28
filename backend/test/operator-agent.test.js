@@ -6,8 +6,9 @@ const {
   SUPPLIERS, hasHumanVerificationText, isTransactionAction, isSafeClickLabel,
   startSupplierSession, submitSupplierLogin, getActiveOperatorSession, inspectActiveOperatorSession,
   stopActiveOperatorSession, normalizeSupplierText, extractPricedFlightBlocks,
-  cityMatchScore, visibleResultsMatchRoute, detectRouteFields, routeRepairOrder
+  cityMatchScore, visibleResultsMatchRoute, detectRouteFields
 } = require('../src/operator-agent');
+const { routeRepairOrder } = require('../src/supplier-search-utils');
 
 function makeFakeChromium(options = {}) {
   const state = { connected: true, contextCloseCount: 0, browserCloseCount: 0, gotoCount: 0 };
