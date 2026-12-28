@@ -32,7 +32,9 @@ async function readPopupOptions(popup) {
       visible: rect.width > 0 && rect.height > 0 && style.display !== 'none' && style.visibility !== 'hidden',
       hasCandidateChild: Array.from(node.querySelectorAll(selector))
         .some(child => clean(child.innerText || child.textContent) === text),
-      className: typeof node.className === 'string' ? node.className.slice(0, 100) : ''
+      className: typeof node.className === 'string' ? node.className.slice(0, 100) : '',
+      tag: node.tagName.toLowerCase(),
+      role: node.getAttribute('role') || ''
     };
   }), OPTION_SELECTOR);
 }
@@ -40,20 +42,68 @@ async function readPopupOptions(popup) {
 const inputState = input => input.evaluate(el => ({
   focused: document.activeElement === el,
   field: el.closest('[data-test="origin"],[data-test="destination"]')?.getAttribute('data-test') || '',
+  popupRefs: {
+    dataDropdownId: el.getAttribute('data-dropdown-id') || '',
+    ariaControls: el.getAttribute('aria-controls') || '',
+    ariaOwns: el.getAttribute('aria-owns') || '',
+    ariaExpanded: el.getAttribute('aria-expanded') || '',
+    ariaActiveDescendant: el.getAttribute('aria-activedescendant') || ''
+  },
   popupId: el.getAttribute('data-dropdown-id') || el.getAttribute('aria-controls') ||
     el.getAttribute('aria-owns') || '',
-  invalid: Boolean(el.closest('.is-invalid')),
+  invalid: Boolean(el.closest('.is-invalid')) || el.getAttribute('aria-invalid') === 'true',
   value: el.value || ''
 }));
+
+async function inspectUnlinkedOverlays(frame) {
+  return frame.evaluate(() => {
+    const clean = value => String(value || '').replace(/\s+/g, ' ').trim();
+    const visible = el => {
+      const rect = el.getBoundingClientRect(), style = getComputedStyle(el);
+      return rect.width > 0 && rect.height > 0 && style.display !== 'none' && style.visibility !== 'hidden';
+    };
+    const selector = '[role="listbox"],[role="option"],[aria-live],ul[class*="drop"],div[class*="drop"],div[class*="auto"],div[class*="suggest"]';
+    return Array.from(document.querySelectorAll(selector)).filter(visible).slice(0, 8).map(el => ({
+      tag: el.tagName.toLowerCase(),
+      id: el.id || '',
+      role: el.getAttribute('role') || '',
+      className: typeof el.className === 'string' ? el.className.slice(0, 120) : '',
+      childCount: el.childElementCount,
+      text: clean(el.innerText || el.textContent).slice(0, 180),
+      childSamples: Array.from(el.children).slice(0, 8).map(child => ({
+        tag: child.tagName.toLowerCase(),
+        role: child.getAttribute('role') || '',
+        className: typeof child.className === 'string' ? child.className.slice(0, 80) : '',
+        text: clean(child.innerText || child.textContent).slice(0, 100)
+      }))
+    }));
+  }).catch(error => [{ inspectionError: String(error?.message || error).slice(0, 180) }]);
+}
+
+async function collectLinkedPopup(frame, popupId) {
+  const popup = frame.locator('[id=' + JSON.stringify(popupId) + ']');
+  const popupCount = await popup.count();
+  if (!popupCount) return { popupCount: 0, rawOptionCount: 0, options: [], readError: '' };
+  try {
+    const options = await readPopupOptions(popup);
+    return { popupCount, rawOptionCount: options.length, options, readError: '' };
+  } catch (error) {
+    return {
+      popupCount, rawOptionCount: null, options: [],
+      readError: String(error?.message || error).slice(0, 300)
+    };
+  }
+}
 
 async function selectSupplierCity({ page, frame, resolveInput, role, city, attempts = 3, suggestionWaitMs = 6000 }) {
   let diagnostics = {};
   for (let attempt = 1; attempt <= attempts; attempt++) {
-    const input = await resolveInput();
+    let input = await resolveInput();
     await input.waitFor({ state: 'visible', timeout: 5000 });
     await input.fill(city, { timeout: 8000 });
-    await input.click({ timeout: 4000 });
-    const state = await inputState(input);
+    // Do not click the input after fill: some autocomplete widgets close their
+    // suggestion overlay on a second click. Re-read live anchors while waiting.
+    let state = await inputState(input);
     if (!state.focused || state.field !== role ||
         normalizeSupplierText(state.value) !== normalizeSupplierText(city)) {
       throw new Error('فوکوس یا هویت فیلد ' + role + ' پس از ورود شهر تأیید نشد؛ جست‌وجو متوقف شد. ' +
@@ -61,47 +111,80 @@ async function selectSupplierCity({ page, frame, resolveInput, role, city, attem
     }
 
     const seen = [];
-    let reason = state.popupId ? 'no-suggestions' : 'no-linked-popup';
+    let reason = state.popupId ? 'linked-popup-not-found' : 'no-linked-popup';
     let accepted = '';
     let method = '';
-    if (state.popupId) {
-      const popup = frame.locator('[id=' + JSON.stringify(state.popupId) + ']');
-      const deadline = Date.now() + suggestionWaitMs;
-      while (!accepted && Date.now() < deadline) {
-        const options = await readPopupOptions(popup).catch(() => []);
-        const picked = pickCitySuggestion(options, city);
-        reason = picked.reason;
-        seen.splice(0, seen.length, ...picked.visible.slice(0, 12).map(item => item.text));
-        if (picked.choice) {
-          const row = popup.locator(OPTION_SELECTOR).nth(picked.choice.index);
-          const liveText = await row.evaluate(node =>
-            String(node.innerText || node.textContent || '').replace(/\s+/g, ' ').trim()).catch(() => null);
-          if (liveText === picked.choice.text) {
-            const clicked = await row.click({ timeout: 2000 }).then(() => true, () => false);
-            if (clicked) { accepted = picked.choice.text; method = 'suggestion-click'; break; }
+    let popupDiagnostics = {
+      popupId: state.popupId,
+      popupRefs: state.popupRefs,
+      popupCount: 0,
+      rawOptionCount: 0,
+      visibleOptionCount: 0,
+      readError: '',
+      unlinkedOverlays: []
+    };
+    const deadline = Date.now() + suggestionWaitMs;
+    while (!accepted && Date.now() < deadline) {
+      input = await resolveInput();
+      state = await inputState(input);
+      popupDiagnostics.popupId = state.popupId;
+      popupDiagnostics.popupRefs = state.popupRefs;
+
+      if (state.popupId) {
+        const collected = await collectLinkedPopup(frame, state.popupId);
+        popupDiagnostics.popupCount = collected.popupCount;
+        popupDiagnostics.rawOptionCount = collected.rawOptionCount;
+        popupDiagnostics.readError = collected.readError;
+        if (collected.readError) {
+          reason = 'popup-read-error';
+        } else if (!collected.popupCount) {
+          reason = 'linked-popup-not-found';
+        } else {
+          const picked = pickCitySuggestion(collected.options, city);
+          popupDiagnostics.visibleOptionCount = picked.visible.length;
+          seen.splice(0, seen.length, ...picked.visible.slice(0, 12).map(item => item.text));
+          reason = picked.reason;
+          if (picked.choice) {
+            const row = frame.locator('[id=' + JSON.stringify(state.popupId) + ']')
+              .locator(OPTION_SELECTOR).nth(picked.choice.index);
+            const live = await row.evaluate(node => ({
+              text: String(node.innerText || node.textContent || '').replace(/\s+/g, ' ').trim(),
+              tag: node.tagName.toLowerCase()
+            })).catch(error => ({ text: '', error: String(error?.message || error).slice(0, 180) }));
+            if (live.text === picked.choice.text) {
+              const clicked = await row.click({ timeout: 2500 }).then(() => true, () => false);
+              if (clicked) { accepted = picked.choice.text; method = 'suggestion-click'; break; }
+            }
+            reason = live.error ? 'suggestion-read-failed-before-click' : 'suggestion-changed-before-click';
           }
-          reason = 'suggestion-changed-before-click';
         }
-        await page.waitForTimeout(200);
+      } else {
+        reason = 'no-linked-popup';
       }
+      popupDiagnostics.unlinkedOverlays = await inspectUnlinkedOverlays(frame);
+      if (popupDiagnostics.unlinkedOverlays.some(item => item.text)) {
+        if (!popupDiagnostics.popupCount || popupDiagnostics.rawOptionCount === 0) reason = 'unlinked-visible-overlay';
+      }
+      await page.waitForTimeout(200);
     }
 
-    for (let step = 0; !accepted && step < 20; step++) {
-      const live = await inputState(input).catch(() => ({ focused: false }));
+    // Keyboard fallback is allowed only when the supplier exposes an explicit
+    // active option marker. It never treats the typed input value as a choice.
+    for (let step = 0; !accepted && step < 3; step++) {
+      const live = await inputState(await resolveInput()).catch(() => ({ focused: false }));
       if (!live.focused) break;
-      await input.press('ArrowDown', { timeout: 2000 }).catch(() => {});
-      const activeText = await input.evaluate(el => {
+      await (await resolveInput()).press('ArrowDown', { timeout: 2000 }).catch(() => {});
+      const activeText = await (await resolveInput()).evaluate(el => {
         const clean = node => String(node?.innerText || node?.textContent || '').replace(/\s+/g, ' ').trim();
-        const popupId = el.getAttribute('data-dropdown-id') || el.getAttribute('aria-controls') || '';
         const activeId = el.getAttribute('aria-activedescendant') || '';
         const byId = activeId ? document.getElementById(activeId) : null;
+        const popupId = el.getAttribute('data-dropdown-id') || el.getAttribute('aria-controls') || el.getAttribute('aria-owns') || '';
         const popup = popupId ? document.getElementById(popupId) : null;
-        return clean(byId || popup?.querySelector(
-          '[aria-selected="true"],[aria-current="true"],[data-active="true"],.is-active,.active'));
+        return clean(byId || popup?.querySelector('[aria-selected="true"],[aria-current="true"],[data-active="true"],.is-active,.active'));
       }).catch(() => '');
       if (!activeText) break;
       if (cityMatchScore(activeText, city) >= 90) {
-        const pressed = await input.press('Enter', { timeout: 2500 }).then(() => true, () => false);
+        const pressed = await (await resolveInput()).press('Enter', { timeout: 2500 }).then(() => true, () => false);
         if (pressed) { accepted = activeText; method = 'keyboard-enter'; }
         break;
       }
@@ -110,10 +193,20 @@ async function selectSupplierCity({ page, frame, resolveInput, role, city, attem
     let after = { value: '', invalid: false, field: '' };
     for (let wait = 0; wait < 2; wait++) {
       await page.waitForTimeout(350);
-      after = await inputState(await resolveInput()).catch(() => ({ value: '', invalid: false, field: '' }));
+      after = await inputState(await resolveInput()).catch(error => ({
+        value: '', invalid: false, field: '', readError: String(error?.message || error).slice(0, 180)
+      }));
     }
-    diagnostics = { requested: city, role, attempt, method, reason, acceptedSuggestion: accepted,
-      selected: after.value, invalid: after.invalid, field: after.field, suggestions: seen };
+    diagnostics = {
+      requested: city, role, attempt, method, reason,
+      acceptedSuggestion: accepted,
+      selected: after.value,
+      invalid: after.invalid,
+      field: after.field,
+      suggestions: seen,
+      popup: popupDiagnostics,
+      finalFieldReadError: after.readError || ''
+    };
     if (isCityCommitted({ suggestionAccepted: accepted, value: after.value, city,
       invalid: after.invalid, field: after.field }, role)) return diagnostics;
 
@@ -121,7 +214,10 @@ async function selectSupplierCity({ page, frame, resolveInput, role, city, attem
     await page.waitForTimeout(300);
   }
   throw new Error('انتخاب واقعی شهر در فهرست متصل به فیلد تأیید نشد؛ جست‌وجو متوقف شد. ' +
-    JSON.stringify(diagnostics).slice(0, 2600));
+    JSON.stringify(diagnostics).slice(0, 4200));
 }
 
-module.exports = { OPTION_SELECTOR, pickCitySuggestion, isCityCommitted, selectSupplierCity };
+module.exports = {
+  OPTION_SELECTOR, pickCitySuggestion, isCityCommitted,
+  readPopupOptions, collectLinkedPopup, selectSupplierCity
+};
