@@ -9,6 +9,7 @@ const {
   cityMatchScore, scoreRouteField, detectRouteFields, extractPricedFlightBlocks, routeRepairOrder
 } = require('./supplier-search-utils');
 const { setSupplierDate } = require('./supplier-date');
+const { selectSupplierCity } = require('./supplier-city-select');
 
 const SUPPLIERS = Object.freeze({
   alibaba: { name: 'Alibaba Seller', loginUrl: 'https://seller.alibaba.ir/' },
@@ -686,167 +687,22 @@ async function searchAlibabaFlights(query) {
   };
   const findField = (fieldsNow, pattern, excludedIndex) =>
     fieldsNow.find(f => f.visible && !f.disabled && f.domIndex !== excludedIndex && pattern.test(f.text));
+  // A city counts as selected only when a suggestion from the popup linked to
+  // this exact input was accepted; typed text alone is rejected. See
+  // supplier-city-select.js for the root cause this replaced.
   const fillCity = async (field, city, role) => {
-    let lastDiagnostics = {};
-    for (let attempt = 0; attempt < 3; attempt++) {
-      // Always re-detect the input immediately before typing. Alibaba replaces
-      // autocomplete inputs during tab changes and after committing a city.
+    const resolveInput = async () => {
+      // Rediscover the live input on every use; Alibaba replaces these inputs
+      // during tab changes and after committing a city.
       const freshFields = await readFields();
-      const detected = getRouteFields(freshFields);
-      const currentField = detected[role] ||
+      const currentField = getRouteFields(freshFields)[role] ||
         freshFields.find(x => x.domIndex === field.domIndex);
       if (!currentField || !currentField.visible || currentField.disabled || currentField.readonly) {
         throw new Error('فیلد ' + role + ' در فرم زنده قابل استفاده نیست؛ جست‌وجو متوقف شد.');
       }
-      const input = await locatorFor(currentField);
-      await input.waitFor({ state: 'visible', timeout: 5000 });
-      await input.fill(city, { timeout: 8000 });
-
-      // Prefer the listbox explicitly connected to this input. A page-wide
-      // autocomplete search can accidentally select a stale/hidden option
-      // belonging to another field.
-      // Alibaba reuses one dropdown id for both route fields. Keep the
-      // exact route input focused and commit only the suggestion made active
-      // by that input; never click a page-wide or stale suggestion locator.
-      await input.click({ timeout: 4000 });
-      const focusState = await input.evaluate(el => ({
-        focused: document.activeElement === el,
-        field: el.closest('[data-test="origin"],[data-test="destination"]')?.getAttribute('data-test') || '',
-        dropdownId: el.getAttribute('data-dropdown-id') || '',
-        value: el.value || ''
-      })).catch(() => ({ focused:false, field:'', dropdownId:'', value:'' }));
-      if (!focusState.focused || focusState.field !== role ||
-          normalizeSupplierText(focusState.value) !== normalizeSupplierText(city)) {
-        throw new Error('فوکوس یا هویت فیلد ' + role + ' پس از ورود شهر تأیید نشد؛ جست‌وجو متوقف شد. ' +
-          JSON.stringify({ role, focusState }));
-      }
-      const scope = 'focused-input-keyboard';
-      const linkage = focusState;
-      let clickedLabel = '';
-      const dropdown = focusState.dropdownId
-        ? supplierFrame.locator('[id=' + JSON.stringify(focusState.dropdownId) + ']')
-        : null;
-      let optionCount = 0;
-      if (dropdown) {
-        for (let wait = 0; wait < 20; wait++) {
-          optionCount = await dropdown.locator('[role="option"],li,[data-value],.a-dropdown__item,.a-select-option').count().catch(() => 0);
-          if (optionCount) break;
-          await page.waitForTimeout(250);
-        }
-      }
-      const optionDiagnostics = [];
-      let committed = false;
-      // First inspect only visible options inside the popup linked to the
-      // currently focused route input. Alibaba's popup can render clickable
-      // rows without aria-selected/active classes, so keyboard active-state
-      // inspection alone can miss valid suggestions and leave the input text
-      // uncommitted. A DOM click is allowed only for one unique best city
-      // match inside this exact linked popup, while the same route input is
-      // still focused; the selected input value is verified afterwards.
-      if (dropdown && optionCount) {
-        const optionSelector = '[role="option"],li,[data-value],.a-dropdown__item,.a-select-option';
-        const popupOptions = await dropdown.locator(optionSelector).evaluateAll(nodes =>
-          nodes.map((node, index) => {
-            const rect = node.getBoundingClientRect();
-            const style = getComputedStyle(node);
-            const text = String(node.innerText || node.textContent || '').replace(/\\s+/g, ' ').trim();
-            const hasCandidateChild = Array.from(node.querySelectorAll(optionSelector)).some(child =>
-              String(child.innerText || child.textContent || '').replace(/\\s+/g, ' ').trim() === text);
-            return { index, text, visible: rect.width > 0 && rect.height > 0 &&
-              style.display !== 'none' && style.visibility !== 'hidden', hasCandidateChild,
-              tag: node.tagName.toLowerCase(), className: typeof node.className === 'string' ? node.className.slice(0,100) : '' };
-          })
-        ).catch(() => []);
-        const candidates = popupOptions.filter(item => item.visible && item.text && !item.hasCandidateChild)
-          .map(item => ({ ...item, score: cityMatchScore(item.text, city) }))
-          .filter(item => item.score >= 90);
-        const bestScore = candidates.length ? Math.max(...candidates.map(item => item.score)) : -1;
-        const best = candidates.filter(item => item.score === bestScore);
-        if (best.length === 1) {
-          const stillFocused = await input.evaluate((el, expectedRole) =>
-            document.activeElement === el &&
-            el.closest('[data-test="origin"],[data-test="destination"]')?.getAttribute('data-test') === expectedRole
-          , role).catch(() => false);
-          if (stillFocused) {
-            const option = dropdown.locator(optionSelector).nth(best[0].index);
-            await option.click({ timeout: 3000 }).catch(() => {});
-            await page.waitForTimeout(500);
-            const committedFields = await readFields();
-            const committedField = getRouteFields(committedFields)[role];
-            const committedValue = normalizeSupplierText(committedField
-              ? await (await locatorFor(committedField)).inputValue().catch(() => '') : '');
-            if (committedField?.supplierRole === role &&
-                cityMatchScore(committedValue, city) >= 90) {
-              committed = true;
-              clickedLabel = normalizeSupplierText(best[0].text);
-            }
-          }
-        }
-        if (!committed) {
-          optionDiagnostics.push(...popupOptions.filter(item => item.visible).slice(0,12)
-            .map(item => item.text + (item.className ? ' [' + item.className + ']' : '')));
-        }
-      }
-      // Keyboard fallback still operates only through the focused route input.
-      // It is used when the linked popup did not expose one unique exact match.
-      for (let step = 0; !committed && step < Math.min(Math.max(optionCount, 1), 20); step++) {
-        const stillFocused = await input.evaluate((el, expectedRole) =>
-          document.activeElement === el &&
-          el.closest('[data-test="origin"],[data-test="destination"]')?.getAttribute('data-test') === expectedRole
-        , role).catch(() => false);
-        if (!stillFocused) break;
-        await input.press('ArrowDown', { timeout: 2000 }).catch(() => {});
-        const activeText = await input.evaluate(el => {
-          const clean = node => String(node?.innerText || node?.textContent || '')
-            .replace(/\s+/g, ' ').trim();
-          const popupId = el.getAttribute('data-dropdown-id') || '';
-          const activeId = el.getAttribute('aria-activedescendant') || '';
-          const byId = activeId ? el.ownerDocument.getElementById(activeId) : null;
-          const popup = popupId ? el.ownerDocument.getElementById(popupId) : null;
-          const active = popup?.querySelector(
-            '[aria-selected="true"],[aria-current="true"],[data-active="true"],.is-active,.active'
-          );
-          return clean(byId || active);
-        }).catch(() => '');
-        if (activeText) optionDiagnostics.push(activeText.slice(0,120));
-        if (activeText && cityMatchScore(activeText, city) >= 90) {
-          await input.press('Enter', { timeout: 2500 });
-          await page.waitForTimeout(500);
-          const committedFields = await readFields();
-          const committedField = getRouteFields(committedFields)[role];
-          const committedValue = normalizeSupplierText(committedField
-            ? await (await locatorFor(committedField)).inputValue().catch(() => '') : '');
-          const committedRole = committedField?.supplierRole || '';
-          if (committedValue === normalizeSupplierText(city) && committedRole === role) {
-            committed = true;
-            clickedLabel = normalizeSupplierText(activeText);
-            break;
-          }
-        }
-      }
-      if (!committed) {
-        lastDiagnostics = { requested:city, role, focusState, optionCount,
-          activeOptions:optionDiagnostics.slice(0,12) };
-      }
-      // The DOM node may have been replaced by the autocomplete commit.
-      // Re-detect by semantic role, never trust the pre-click index.
-      const afterFields = await readFields();
-      const afterField = getRouteFields(afterFields)[role];
-      const selectedValue = normalizeSupplierText(afterField
-        ? await (await locatorFor(afterField)).inputValue().catch(() => '') : '');
-      lastDiagnostics = {
-        requested: city, role, attempt: attempt + 1, scope, linkage,
-        clickedSuggestion: clickedLabel, selected: selectedValue,
-        options: optionDiagnostics.slice(0, 12),
-        currentField: afterField ? { index: afterField.domIndex, id: afterField.id,
-          name: afterField.name, label: afterField.text } : null
-      };
-      if (afterField && cityMatchScore(selectedValue, city) >= 90) return;
-      if (afterField) await (await locatorFor(afterField)).fill('', { timeout: 3000 }).catch(() => {});
-      await page.waitForTimeout(300);
-    }
-    throw new Error('انتخاب واقعی شهر در فهرست متصل به فیلد تأیید نشد؛ جست‌وجو متوقف شد. ' +
-      JSON.stringify(lastDiagnostics).slice(0, 2600));
+      return locatorFor(currentField);
+    };
+    return selectSupplierCity({ page, frame: supplierFrame, resolveInput, role, city });
   };
 
   const routeAttemptDiagnostics = [];
