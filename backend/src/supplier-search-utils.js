@@ -157,17 +157,17 @@ function extractPricedFlightBlocks(blocks) {
   return unique.slice(0, 40);
 }
 
-module.exports = {
-  normalizeSupplierText, cityAliasValues, visibleResultsMatchRoute, cityCandidateInfo,
 // When one route field is already correct, repair only the missing field last.
- // Re-selecting the already-correct field can clear the other value in Alibaba's
- // shared autocomplete widget. If neither field is correct, keep the cautious
- // destination-then-origin sequence and verify both values after each commit.
+// Re-selecting the already-correct field can clear the other value in Alibaba's
+// shared autocomplete widget. If neither field is correct, use the cautious
+// destination-then-origin sequence and verify both values after each commit.
 function routeRepairOrder(originMatches, destinationMatches) {
   if (originMatches && !destinationMatches) return ['destination'];
   if (destinationMatches && !originMatches) return ['origin'];
   return ['destination', 'origin'];
 }
 
+module.exports = {
+  normalizeSupplierText, cityAliasValues, visibleResultsMatchRoute, cityCandidateInfo,
   cityMatchScore, scoreRouteField, detectRouteFields, extractPricedFlightBlocks, routeRepairOrder
 };
