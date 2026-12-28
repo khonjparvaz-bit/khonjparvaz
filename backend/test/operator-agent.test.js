@@ -6,7 +6,7 @@ const {
   SUPPLIERS, hasHumanVerificationText, isTransactionAction, isSafeClickLabel,
   startSupplierSession, submitSupplierLogin, getActiveOperatorSession, inspectActiveOperatorSession,
   stopActiveOperatorSession, normalizeSupplierText, extractPricedFlightBlocks,
-  cityMatchScore, visibleResultsMatchRoute, detectRouteFields
+  cityMatchScore, visibleResultsMatchRoute, detectRouteFields, routeRepairOrder
 } = require('../src/operator-agent');
 
 function makeFakeChromium(options = {}) {
@@ -339,6 +339,13 @@ test('live supplier city labels match across languages and country suffixes with
   assert.equal(cityMatchScore('York, UK', 'New York'), 0);
   assert.equal(cityMatchScore('Ankara, Turkey', 'استانبول'), 0);
   assert.equal(cityMatchScore('Izmir - Turkey', 'Istanbul'), 0);
+});
+
+test('Alibaba route repair preserves the already-correct field and repairs only the missing field last', () => {
+  assert.deepEqual(routeRepairOrder(true, false), ['destination']);
+  assert.deepEqual(routeRepairOrder(false, true), ['origin']);
+  assert.deepEqual(routeRepairOrder(false, false), ['destination', 'origin']);
+  assert.deepEqual(routeRepairOrder(true, true), ['destination', 'origin']);
 });
 
 test('semantic route detection ignores field order and uses independent labels', () => {
