@@ -83,7 +83,7 @@ browserTest('suggestions that arrive late and are rebuilt are still selected', a
   await page.close();
 });
 browserTest('typed text without a matching suggestion is rejected and nothing is submitted', async () => {
-  const { page, select, values } = await openForm({ cities: ['ازمیر', 'آنکارا'] });
+  const { page, select, values } = await openForm({ cities: ['استانبول جدید', 'استانبول قدیم'] });
   let failure;
   try {
     await select('destination', 'استانبول', { attempts: 1, suggestionWaitMs: 800 });
