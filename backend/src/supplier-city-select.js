@@ -81,15 +81,15 @@ async function inspectUnlinkedOverlays(frame) {
 }
 
 async function collectLinkedPopup(frame, popupId) {
-  const popup = frame.locator('[id=' + JSON.stringify(popupId) + ']');
-  const popupCount = await popup.count();
-  if (!popupCount) return { popupCount: 0, rawOptionCount: 0, options: [], readError: '' };
   try {
+    const popup = frame.locator('[id=' + JSON.stringify(popupId) + ']');
+    const popupCount = await popup.count();
+    if (!popupCount) return { popupCount: 0, rawOptionCount: 0, options: [], readError: '' };
     const options = await readPopupOptions(popup);
     return { popupCount, rawOptionCount: options.length, options, readError: '' };
   } catch (error) {
     return {
-      popupCount, rawOptionCount: null, options: [],
+      popupCount: null, rawOptionCount: null, options: [],
       readError: String(error?.message || error).slice(0, 300)
     };
   }
