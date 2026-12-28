@@ -24,13 +24,28 @@ remain blocked.
 - Supplier credentials are accepted only by authenticated admin endpoints.
 - Credentials are not persisted, logged, or returned in status responses.
 - Browser sessions are memory-only, limited to one concurrent session by default (up to three by explicit configuration), and
-  automatically expire after 20 minutes. Restarting the service ends them.
+  remain in process memory until explicitly stopped, the browser disconnects, the page closes, or Alibaba invalidates the session. A Render process restart ends them; there is no durable browser-session storage.
 - Browser actions stay on the exact HTTPS hostname configured for the selected
   supplier. Clicks are allowlisted for login, search, or human verification;
   transaction-labelled actions and Enter are blocked. Arbitrary JavaScript and
   navigation are not exposed. CAPTCHA and OTP detection is repeated after
   manual actions so the panel can flag human attention.
 - Only the three explicitly configured HTTPS supplier portals are allowed.
+
+## Alibaba autocomplete diagnostics
+
+The city selector records separate outcomes for a missing linked popup, an empty
+popup, visible non-matching options, and a popup-read error. It refreshes the
+input's popup references while waiting and records bounded, non-sensitive
+metadata about visible unlinked overlays. It does not treat typed text as a
+committed city and does not click the input again after filling it, because a
+second click may close a supplier autocomplete overlay.
+
+These diagnostics are still based on the visible browser DOM. They do not prove
+that Alibaba's live suggestion list is attached to the linked popup. A real
+authenticated staging session is required to validate the popup structure and
+confirm an actual route selection. Do not claim live flight search works based
+only on fixture tests.
 
 ## Runtime
 Build and deploy with `backend/Dockerfile` (repository root as build context).
