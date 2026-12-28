@@ -17,7 +17,7 @@ function pickCitySuggestion(options, city) {
 }
 
 function isCityCommitted({ suggestionAccepted, value, city, invalid = false, field = '' }, role) {
-  return Boolean(suggestionAccepted) && !invalid && (!field || field === role) &&
+  return Boolean(suggestionAccepted) && !invalid && field === role &&
     cityMatchScore(value, city) >= 90;
 }
 
@@ -54,7 +54,7 @@ async function selectSupplierCity({ page, frame, resolveInput, role, city, attem
     await input.fill(city, { timeout: 8000 });
     await input.click({ timeout: 4000 });
     const state = await inputState(input);
-    if (!state.focused || (state.field && state.field !== role) ||
+    if (!state.focused || state.field !== role ||
         normalizeSupplierText(state.value) !== normalizeSupplierText(city)) {
       throw new Error('فوکوس یا هویت فیلد ' + role + ' پس از ورود شهر تأیید نشد؛ جست‌وجو متوقف شد. ' +
         JSON.stringify({ role, focusState: state }));
