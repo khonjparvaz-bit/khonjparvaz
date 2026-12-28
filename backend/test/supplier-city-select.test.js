@@ -84,11 +84,34 @@ browserTest('suggestions that arrive late and are rebuilt are still selected', a
 });
 browserTest('typed text without a matching suggestion is rejected and nothing is submitted', async () => {
   const { page, select, values } = await openForm({ cities: ['ازمیر', 'آنکارا'] });
-  await assert.rejects(select('destination', 'استانبول', { attempts: 1, suggestionWaitMs: 800 }),
-    /انتخاب واقعی شهر/);
+  let failure;
+  try {
+    await select('destination', 'استانبول', { attempts: 1, suggestionWaitMs: 800 });
+  } catch (error) { failure = error; }
+  assert.ok(failure, 'unmatched typed text must fail closed');
+  assert.match(failure.message, /انتخاب واقعی شهر/);
+  assert.match(failure.message, /"popupCount":1/);
+  assert.match(failure.message, /"rawOptionCount":2/);
+  assert.match(failure.message, /"visibleOptionCount":2/);
+  assert.match(failure.message, /no-matching-suggestion/);
   const v = await values();
   assert.equal(v.model.destination, null);
   assert.equal(v.submitted, 0);
+  await page.close();
+});
+browserTest('a linked popup id that does not exist is distinguished from an empty suggestion list', async () => {
+  const { page, select } = await openForm();
+  await page.evaluate(() => {
+    const input = document.querySelector('#international-form [data-test="destination"] input');
+    input.setAttribute('data-dropdown-id', 'missing-live-popup');
+  });
+  let failure;
+  try {
+    await select('destination', 'استانبول', { attempts: 1, suggestionWaitMs: 400 });
+  } catch (error) { failure = error; }
+  assert.ok(failure);
+  assert.match(failure.message, /linked-popup-not-found/);
+  assert.match(failure.message, /"popupCount":0/);
   await page.close();
 });
 test('suggestion choice is exact and refuses ambiguity', () => {
