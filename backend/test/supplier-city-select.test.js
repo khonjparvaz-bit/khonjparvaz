@@ -104,6 +104,8 @@ test('typed text alone never counts as a selected city', () => {
   assert.equal(isCityCommitted({ suggestionAccepted: 'استانبول', value: '', city: 'استانبول' }), false);
   assert.equal(isCityCommitted({ suggestionAccepted: 'استانبول', value: 'استانبول', city: 'استانبول' }), true);
   assert.equal(isCityCommitted({ suggestionAccepted: 'استانبول', value: 'استانبول', city: 'استانبول', invalid: true }), false);
+  assert.equal(isCityCommitted({ suggestionAccepted: 'استانبول', value: 'استانبول', city: 'استانبول', field: 'origin' }, 'destination'), false);
+  assert.equal(isCityCommitted({ suggestionAccepted: 'استانبول', value: 'استانبول', city: 'استانبول' }, 'destination'), false);
 });
 test('a search without a live supplier session is refused', async () => {
   await assert.rejects(searchAlibabaFlights({ routeType: 'international', origin: 'تهران', destination: 'استانبول' }),
