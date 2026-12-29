@@ -134,11 +134,35 @@ async function selectSupplierCity({ page, frame, resolveInput, role, city, attem
     let input = await resolveInput();
     await input.waitFor({ state: 'visible', timeout: 5000 });
     await input.fill(city, { timeout: 8000 });
-    // Do not click the input after fill: some autocomplete widgets close their
-    // suggestion overlay on a second click. Re-read live anchors while waiting.
+    // Some supplier builds briefly clear a controlled autocomplete input while
+    // rebuilding its portal. Wait for the value to settle before treating this
+    // transient empty read as a wrong-field/focus failure.
     let state = await inputState(input);
+    const expectedValue = normalizeSupplierText(city);
+    const settleDeadline = Date.now() + 1800;
+    while (state.focused && state.field === role &&
+        normalizeSupplierText(state.value) !== expectedValue && Date.now() < settleDeadline) {
+      await page.waitForTimeout(120);
+      input = await resolveInput();
+      state = await inputState(input);
+    }
+    // If fill was swallowed by the supplier's controlled input, type into the
+    // already verified field as a fallback; never switch to a different field.
+    if (state.focused && state.field === role &&
+        normalizeSupplierText(state.value) !== expectedValue) {
+      await input.fill('', { timeout: 3000 }).catch(() => {});
+      await input.pressSequentially(city, { delay: 90, timeout: 8000 }).catch(() => {});
+      const typingDeadline = Date.now() + 1200;
+      do {
+        state = await inputState(await resolveInput());
+        if (normalizeSupplierText(state.value) === expectedValue) break;
+        await page.waitForTimeout(100);
+      } while (Date.now() < typingDeadline);
+    }
+    // Do not click the input after typing: some autocomplete widgets close their
+    // suggestion overlay on a second click. Re-read live anchors while waiting.
     if (!state.focused || state.field !== role ||
-        normalizeSupplierText(state.value) !== normalizeSupplierText(city)) {
+        normalizeSupplierText(state.value) !== expectedValue) {
       throw new Error('فوکوس یا هویت فیلد ' + role + ' پس از ورود شهر تأیید نشد؛ جست‌وجو متوقف شد. ' +
         JSON.stringify({ role, focusState: state }));
     }
