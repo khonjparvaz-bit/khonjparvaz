@@ -43,31 +43,34 @@ function visibleResultsMatchRoute(resultText, origin, destination) {
 function cityCandidateInfo(value) {
   const normalized = normalizeSupplierText(value)
     .replace(/\s*\((?:[a-z]{3}|[a-z0-9-]{4,})\)\s*$/i, '')
-    .replace(/\s+\[[^\]]+\]\s*$/g, '')
-    .trim();
-  const airport = /\b(?:airport|international airport|airfield)\b|فرودگاه/i.test(normalized);
-  const core = normalized
-    .replace(/\s*\([^)]*\)\s*$/g, '')
+    .replace(/\s+\[[^\]]+\]\s*$/g, '').trim();
+  const allAirports = /(?:^|\s)همه\s*فرودگاه(?:ها)?(?:\s|$)/u.test(normalized) ||
+    /(?:^|\s)all\s+airports?(?:\s|$)/i.test(normalized);
+  const airport = /\b(?:airport|international airport|airfield)\b|فرودگاه/i.test(normalized) && !allAirports;
+  const core = normalized.replace(/\s*\([^)]*\)\s*$/g, '')
     .replace(/\s+(?:airport|international airport|airfield)\b/gi, '')
-    .replace(/\s*[-–—,،|]\s*[^,،|–—-]+$/u, '')
-    .replace(/\s+/g, ' ').trim();
-  return { normalized, core, airport };
+    .replace(/\s*[-–—,،|]\s*[^,،|–—-]+$/u, '').replace(/\s+/g, ' ').trim();
+  return { normalized, core, airport, allAirports };
 }
 
 function cityMatchScore(candidate, requested) {
   const wanted = normalizeSupplierText(requested);
   if (!wanted) return 0;
   const info = cityCandidateInfo(candidate);
-  if (!info.core) return 0;
-  const candidateForms = cityAliasValues(info.core);
+  if (!info.core || info.airport) return 0;
   const requestedForms = cityAliasValues(wanted);
-  const exact = candidateForms.some(a => requestedForms.some(b => a === b));
-  if (exact) return 100;
-
-  // Require a complete normalized city/airport alias. Substring token
-  // matches can confuse distinct places (for example, York vs New York).
+  const candidateForms = cityAliasValues(info.core);
+  if (candidateForms.some(a => requestedForms.some(b => a === b))) return 100;
+  // Accept a city name followed only by the supplier's explicit all-airports
+  // label and optional country text; reject arbitrary suffixes such as "new".
+  for (const form of requestedForms.filter(Boolean).sort((a,b) => b.length-a.length)) {
+    if (!info.normalized.startsWith(form + ' ')) continue;
+    const suffix = info.normalized.slice(form.length).trim();
+    if (/^(?:همه\s*فرودگاه(?:ها)?|all\s+airports?)(?:\s|$)/u.test(suffix)) return 100;
+  }
   return 0;
 }
+
 function scoreRouteField(field, role) {
   if (!field?.visible || field.disabled || !['input','select','textarea'].includes(field.tag)) return -Infinity;
   const text = normalizeSupplierText([field.text, field.name, field.id, field.placeholder, field.ariaLabel,
