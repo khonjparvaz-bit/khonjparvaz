@@ -57,7 +57,7 @@ function cityMatchScore(candidate, requested) {
   const wanted = normalizeSupplierText(requested);
   if (!wanted) return 0;
   const info = cityCandidateInfo(candidate);
-  if (!info.core || info.airport) return 0;
+  if (!info.core) return 0;
   const requestedForms = cityAliasValues(wanted);
   const candidateForms = cityAliasValues(info.core);
   if (candidateForms.some(a => requestedForms.some(b => a === b))) return 100;
