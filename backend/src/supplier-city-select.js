@@ -51,7 +51,7 @@ const inputState = input => input.evaluate(el => ({
   },
   popupId: el.getAttribute('data-dropdown-id') || el.getAttribute('aria-controls') ||
     el.getAttribute('aria-owns') || '',
-  invalid: Boolean(el.closest('.is-invalid')) || el.getAttribute('aria-invalid') === 'true',
+  invalid: el.getAttribute('aria-invalid') === 'true',
   value: el.value || ''
 }));
 
