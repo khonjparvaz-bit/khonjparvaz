@@ -154,7 +154,7 @@ test('suggestion choice is exact and refuses ambiguity', () => {
   const row = (text, extra = {}) => ({ text, visible: true, hasCandidateChild: false, ...extra });
   assert.equal(pickCitySuggestion([row('ازمیر'), row('استانبول - ترکیه')], 'استانبول').choice.text, 'استانبول - ترکیه');
   assert.equal(pickCitySuggestion([row('تهران (فرودگاه مهرآباد)'), row('تهران')], 'تهران').choice.text, 'تهران');
-  assert.equal(pickCitySuggestion([row('Istanbul Airport (IST)'), row('Istanbul, Turkey')], 'استانبول').reason, 'ambiguous-matches');
+  assert.equal(pickCitySuggestion([row('Istanbul Airport (IST)'), row('Istanbul, Turkey')], 'استانبول').choice.text, 'Istanbul, Turkey');
   assert.equal(pickCitySuggestion([row('استانبول', { visible: false })], 'استانبول').reason, 'no-suggestions');
   assert.equal(pickCitySuggestion([row('New York, USA')], 'York').reason, 'no-matching-suggestion');
 });
@@ -169,4 +169,21 @@ test('typed text alone never counts as a selected city', () => {
 test('a search without a live supplier session is refused', async () => {
   await assert.rejects(searchAlibabaFlights({ routeType: 'international', origin: 'تهران', destination: 'استانبول' }),
     /نشست فعال علی‌بابا پیدا نشد/);
+});
+
+test('Alibaba all-airports city row is selected while airport rows and similar city names are rejected', () => {
+  const row = text => ({ text, visible: true, hasCandidateChild: false });
+  const result = pickCitySuggestion([
+    row('استانبول همه فرودگاهها ترکیه'),
+    row('فرودگاه استانبول ترکیه IST'),
+    row('فرودگاه صابیحا گوکچن ترکیه SAW'),
+    row('فرودگاه آتاتورک ترکیه ISL')
+  ], 'استانبول');
+  assert.equal(result.choice.text, 'استانبول همه فرودگاهها ترکیه');
+  assert.equal(pickCitySuggestion([row('استانبول جدید ترکیه')], 'استانبول').reason, 'no-matching-suggestion');
+  assert.equal(pickCitySuggestion([row('فرودگاه استانبول ترکیه IST')], 'استانبول').reason, 'no-matching-suggestion');
+  assert.equal(isCityCommitted({ suggestionAccepted: 'استانبول همه فرودگاهها ترکیه',
+    value: 'استانبول همه فرودگاهها ترکیه', city: 'استانبول', field: 'destination' }, 'destination'), true);
+  assert.equal(isCityCommitted({ suggestionAccepted: 'فرودگاه استانبول IST',
+    value: 'فرودگاه استانبول IST', city: 'استانبول', field: 'destination' }, 'destination'), false);
 });
