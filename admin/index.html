@@ -748,10 +748,35 @@
         if(airlineMatch){const airline=document.createElement('span');airline.textContent='شرکت/شماره: '+airlineMatch[0];meta.appendChild(airline);}
         if(meta.childNodes.length)card.appendChild(meta);
 
-        const prices=[...clean.matchAll(priceRe)].map(m=>m[1] ? m[1]+' '+m[2] : m[3]+' '+m[4]);
+        const normalizeDigits=value=>String(value||'').replace(/[۰-۹٠-٩]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)>=0?'۰۱۲۳۴۵۶۷۸۹'.indexOf(d):'٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+        const parseSupplierMoney=()=>{
+          const matches=[...clean.matchAll(/([0-9۰-۹٠-٩][0-9۰-۹٠-٩,٬،]*)\s*(تومان|ریال|rial|irr)/gi)];
+          if(matches.length<3)return null;
+          const values=matches.slice(0,3).map(match=>{
+            const digits=normalizeDigits(match[1]).replace(/[,٬،]/g,'');
+            const amount=Number(digits);
+            if(!Number.isFinite(amount)||amount<=0)return null;
+            return /ریال|rial|irr/i.test(match[2])?Math.round(amount/10):amount;
+          });
+          return values.every(Number.isFinite)?{net:values[0],commission:values[1],supplierSale:values[2]}:null;
+        };
+        const supplierMoney=parseSupplierMoney();
         const priceBox=document.createElement('div');priceBox.className='flight-result-price';
-        const priceCaption=document.createElement('small');priceCaption.textContent='مبلغ درج‌شده در صفحه تأمین‌کننده (هنوز قیمت فروش نیست)';
-        const priceValue=document.createElement('strong');priceValue.textContent=prices.length?[...new Set(prices)].join(' | '):'مبلغ نیازمند بررسی دستی';
+        const priceCaption=document.createElement('small');priceCaption.textContent='جزئیات مالی تأمین‌کننده · فقط پنل ادمین';
+        const priceValue=document.createElement('strong');
+        if(supplierMoney){
+          const targetProfit=document.getElementById('ali-route').value==='domestic'?500000:1500000;
+          const addedProfit=Math.max(0,targetProfit-supplierMoney.commission);
+          const khonjSale=supplierMoney.net+addedProfit;
+          const toman=value=>new Intl.NumberFormat('fa-IR').format(value)+' تومان';
+          priceValue.textContent='نت: '+toman(supplierMoney.net)+' | کمیسیون: '+toman(supplierMoney.commission)+' | فروش تأمین‌کننده: '+toman(supplierMoney.supplierSale)+' | قیمت پیشنهادی خنج پرواز: '+toman(khonjSale);
+          priceValue.dataset.netPrice=String(supplierMoney.net);
+          priceValue.dataset.commission=String(supplierMoney.commission);
+          priceValue.dataset.supplierSale=String(supplierMoney.supplierSale);
+          priceValue.dataset.khonjSale=String(khonjSale);
+        }else{
+          priceValue.textContent='قیمت یا کمیسیون به‌صورت مطمئن استخراج نشد؛ بررسی دستی لازم است.';
+        }
         priceBox.append(priceCaption,priceValue);card.appendChild(priceBox);
 
         const details=document.createElement('details');
