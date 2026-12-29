@@ -767,7 +767,7 @@
         if(supplierMoney){
           const targetProfit=document.getElementById('ali-route').value==='domestic'?500000:1500000;
           const addedProfit=Math.max(0,targetProfit-supplierMoney.commission);
-          const khonjSale=supplierMoney.net+addedProfit;
+          const khonjSale=supplierMoney.supplierSale+addedProfit;
           const toman=value=>new Intl.NumberFormat('fa-IR').format(value)+' تومان';
           priceValue.textContent='نت: '+toman(supplierMoney.net)+' | کمیسیون: '+toman(supplierMoney.commission)+' | فروش تأمین‌کننده: '+toman(supplierMoney.supplierSale)+' | قیمت پیشنهادی خنج پرواز: '+toman(khonjSale);
           priceValue.dataset.netPrice=String(supplierMoney.net);
