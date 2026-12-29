@@ -121,7 +121,7 @@ function detectRouteFields(fields) {
 function extractPricedFlightBlocks(blocks) {
   const timeMatches = value => value.match(/(?:^|\s)[0-9۰-۹٠-٩]{1,2}:[0-9۰-۹٠-٩]{2}(?=\s|$)/g) || [];
   const hasPrice = value => /[0-9۰-۹٠-٩,٬،]{5,}\s*(?:تومان|ریال|rial|irr)|(?:تومان|ریال|rial|irr)\s*[0-9۰-۹٠-٩,٬،]{5,}|(?:^|\s)[0-9۰-۹٠-٩][0-9۰-۹٠-٩,٬،]{5,}(?:\s|$)/i.test(value);
-  const hasFlightClue = value => /پرواز|هواپیم|flight|airline|آسمان|ماهان|ایران\s*ایر|قشم\s*ایر|زاگرس|کاسپین|کیش\s*ایر|وارش|تابان|معراج|پویا|فلای|بوئینگ|ایرباس|boeing|airbus|[a-z]{2}\s?[0-9۰-۹٠-٩]{2,}/i.test(value);
+  const hasFlightClue = value => /پرواز|هواپیم|flight|airline|آسمان|ماهان|ایران\s*ایر|قشم\s*ایر|qeshm\s*air|زاگرس|کاسپین|کیش\s*ایر|وارش|تابان|معراج|پویا|فلای|بوئینگ|ایرباس|boeing|airbus|[a-z]{2}\s?[0-9۰-۹٠-٩]{2,}/i.test(value);
   const unavailable = /تکمیل\s*ظرفیت|ظرفیت\s*تکمیل|کنسل\s*شده|لغو\s*شده|ناموجود|sold\s*out|cancelled|canceled|unavailable/i;
   const hasOneSelection = value => (value.match(/انتخاب\s*پرواز|select\s*flight/gi) || []).length <= 1;
   const cleanCardText = value => value
@@ -150,7 +150,7 @@ function extractPricedFlightBlocks(blocks) {
       .map(value => value.replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
         .replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[,٬،]/g, ''))
       .join('|');
-    const carrier = (normalized.match(/نسیم\s*ایر|معراج|زاگرس|آسمان|ماهان|ایران\s*ایر|قشم\s*ایر|کاسپین|کیش\s*ایر|وارش|تابان|پویا|فلای\s*پرشیا|آساجت|رایمون|boeing|airbus|بوئینگ|ایرباس/i) || [''])[0];
+    const carrier = (normalized.match(/نسیم\s*ایر|qeshm\s*air|معراج|زاگرس|آسمان|ماهان|ایران\s*ایر|قشم\s*ایر|کاسپین|کیش\s*ایر|وارش|تابان|پویا|فلای\s*پرشیا|آساجت|رایمون|boeing|airbus|بوئینگ|ایرباس/i) || [''])[0];
     const flightCode = (normalized.match(/\b[a-z]{2}\s?[0-9۰-۹٠-٩]{2,}\b/i) || [''])[0];
     const key = [times, prices, normalizeSupplierText(carrier), normalizeSupplierText(flightCode)].join('::');
     if (seenFlights.has(key)) continue;

@@ -317,6 +317,14 @@ test('only visible-text blocks with a time, currency price, and flight clue are 
   assert.ok(blocks.some(value => /Flight IR 123/.test(value)));
 });
 
+test('Alibaba Qeshm Air English carrier label allows visible fare and commission text to be extracted', () => {
+  const raw = 'چارترکی اکونومی Qeshm Air 18:30 03:16 21:16 تهران IKA استانبول IST 30 KG قوانین پرواز 19,080,000 تومان بار 920,000 تومان کمیسیون 4.6% 20,000,000 تومان فروش انتخاب بلیط و ادامه';
+  const blocks = extractPricedFlightBlocks([raw]);
+  assert.equal(blocks.length, 1);
+  assert.match(blocks[0], /19,080,000 تومان/);
+  assert.match(blocks[0], /920,000 تومان کمیسیون/);
+});
+
 
 test('Alibaba route verification ignores search-form values and requires both cities in visible page text', () => {
   // The form contains both requested cities, but the supplier page itself
