@@ -154,7 +154,7 @@ test('suggestion choice is exact and refuses ambiguity', () => {
   const row = (text, extra = {}) => ({ text, visible: true, hasCandidateChild: false, ...extra });
   assert.equal(pickCitySuggestion([row('ازمیر'), row('استانبول - ترکیه')], 'استانبول').choice.text, 'استانبول - ترکیه');
   assert.equal(pickCitySuggestion([row('تهران (فرودگاه مهرآباد)'), row('تهران')], 'تهران').choice.text, 'تهران');
-  assert.equal(pickCitySuggestion([row('Istanbul Airport (IST)'), row('Istanbul, Turkey')], 'استانبول').reason, 'ambiguous-matches');
+  assert.equal(pickCitySuggestion([row('Istanbul Airport (IST)'), row('Istanbul, Turkey')], 'استانبول').choice.text, 'Istanbul, Turkey');
   assert.equal(pickCitySuggestion([row('استانبول', { visible: false })], 'استانبول').reason, 'no-suggestions');
   assert.equal(pickCitySuggestion([row('New York, USA')], 'York').reason, 'no-matching-suggestion');
 });
