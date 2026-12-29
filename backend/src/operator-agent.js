@@ -582,8 +582,7 @@ async function searchAlibabaFlights(query) {
         const norm = v => String(v || '').replace(/[\s\u00a0]+/g, ' ').trim().toLowerCase();
         const visible = el => { const r=el.getBoundingClientRect(),s=getComputedStyle(el);
           return r.width>0&&r.height>0&&s.display!=='none'&&s.visibility!=='hidden'; };
-        const routeSelector = wanted === 'international' ? 'a[href="/iranout"]' :
-          wanted === 'domestic' ? 'a[href="/iranin"]' : '';
+        const routeSelector = wanted === 'international' ? 'a[href="/iranout"]' : '';
         const routeLinks = routeSelector ? Array.from(document.querySelectorAll(routeSelector)).filter(visible) : [];
         if (routeLinks.length > 1) throw new Error('پیوند مسیر دقیق تأمین‌کننده تکراری است؛ کلیک انجام نشد.');
         const candidates = routeLinks.length === 1 ? routeLinks :
