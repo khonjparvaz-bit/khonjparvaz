@@ -709,7 +709,7 @@
         container.appendChild(empty);return;
       }
       const timeRe=/[0-9۰-۹٠-٩]{1,2}:[0-9۰-۹٠-٩]{2}/g;
-      const priceRe=/([0-9۰-۹٠-٩,٬،]{5,})\\s*(تومان|ریال|rial|irr)/gi;
+      const priceRe=/([0-9۰-۹٠-٩,٬،]{5,})\s*(تومان|ریال|rial|irr)|(تومان|ریال|rial|irr)\s*([0-9۰-۹٠-٩,٬،]{5,})/gi;
       const origin=document.getElementById('ali-origin').value.trim();
       const destination=document.getElementById('ali-destination').value.trim();
       const dateLabel=document.getElementById('ali-date-display').value.trim();
@@ -718,7 +718,7 @@
       count.textContent=blocks.length+' گزینه قابل بررسی از صفحه علی‌بابا دریافت شد.';
       container.appendChild(count);
       blocks.forEach((raw,index)=>{
-        const clean=String(raw||'').replace(/\\\\n/g,' ').replace(/\\s+/g,' ').trim();
+        const clean=String(raw||'').replace(/\n/g,' ').replace(/\s+/g,' ').trim();
         const card=document.createElement('article');card.className='flight-result-card';
         const top=document.createElement('div');top.className='flight-result-top';
         const brand=document.createElement('div');brand.className='flight-result-brand';
@@ -744,11 +744,11 @@
         const meta=document.createElement('div');meta.className='flight-result-meta';
         if(dateLabel){const date=document.createElement('span');date.textContent='تاریخ: '+dateLabel;meta.appendChild(date);}
         if(times.length>2){const extra=document.createElement('span');extra.textContent='ساعت‌های بیشتر: '+times.slice(2).join(' · ');meta.appendChild(extra);}
-        const airlineMatch=clean.match(/(?:ایران\\s*ایر|ماهان|آسمان|قشم\\s*ایر|زاگرس|کاسپین|کیش\\s*ایر|وارش|تابان|معراج|پویا|فلای\\s*پرشیا|آساجت|رایمون|[A-Z]{2}\\s?\\d{2,})/i);
+        const airlineMatch=clean.match(/(?:ایران\s*ایر|ماهان|آسمان|قشم\s*ایر|qeshm\s*air|زاگرس|کاسپین|کیش\s*ایر|وارش|تابان|معراج|پویا|فلای\s*پرشیا|آساجت|رایمون|[A-Z]{2}\s?\d{2,})/i);
         if(airlineMatch){const airline=document.createElement('span');airline.textContent='شرکت/شماره: '+airlineMatch[0];meta.appendChild(airline);}
         if(meta.childNodes.length)card.appendChild(meta);
 
-        const prices=[...clean.matchAll(priceRe)].map(m=>m[1]+' '+m[2]);
+        const prices=[...clean.matchAll(priceRe)].map(m=>m[1] ? m[1]+' '+m[2] : m[3]+' '+m[4]);
         const priceBox=document.createElement('div');priceBox.className='flight-result-price';
         const priceCaption=document.createElement('small');priceCaption.textContent='مبلغ درج‌شده در صفحه تأمین‌کننده (هنوز قیمت فروش نیست)';
         const priceValue=document.createElement('strong');priceValue.textContent=prices.length?[...new Set(prices)].join(' | '):'مبلغ نیازمند بررسی دستی';
