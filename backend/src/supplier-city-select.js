@@ -1,11 +1,11 @@
 'use strict';
 
-const { normalizeSupplierText, cityMatchScore } = require('./supplier-search-utils');
+const { normalizeSupplierText, cityMatchScore, cityCandidateInfo } = require('./supplier-search-utils');
 const OPTION_SELECTOR = '[role="option"],li,[data-value],.a-dropdown__item,.a-select-option';
 
 function pickCitySuggestion(options, city) {
   const visible = (options || []).filter(item => item && item.visible && item.text && !item.hasCandidateChild);
-  const exact = visible.filter(item => cityMatchScore(item.text, city) >= 90);
+  const exact = visible.filter(item => !cityCandidateInfo(item.text).airport && cityMatchScore(item.text, city) >= 90);
   if (exact.length === 1) return { choice: exact[0], reason: 'unique-match', visible };
   if (exact.length > 1) {
     const wanted = normalizeSupplierText(city);
