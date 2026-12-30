@@ -510,7 +510,7 @@ async function searchAlibabaFlights(query) {
     const phrases = wanted === 'international'
       ? [/^پرواز\s*خارجی$/, /^پروازهای\s*خارجی$/, /^international\s*flight$/i, /^international$/i, /^خارجی$/]
       : [/^پرواز\s*داخلی$/, /^پروازهای\s*داخلی$/, /^domestic\s*flight$/i, /^domestic$/i, /^داخلی$/];
-    const inspectTab = frame => frame.evaluate(({ phrasesSource }) => {
+    const inspectTab = frame => frame.evaluate(({ phrasesSource, wanted }) => {
       const visible = el => {
         const r = el.getBoundingClientRect(), s = getComputedStyle(el);
         return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden';
@@ -567,7 +567,7 @@ async function searchAlibabaFlights(query) {
         })) };
       return { found:true, label:chosen.label, active:chosen.active, tag:chosen.tag,
         attrs:chosen.attrs, chain:chosen.chain, element:chosen.control };
-    }, { phrasesSource: phrases.map(rx => ({ source:rx.source, flags:rx.flags })) }).catch(error =>
+    }, { phrasesSource: phrases.map(rx => ({ source:rx.source, flags:rx.flags })), wanted }).catch(error =>
       ({ found:false, error:String(error).slice(0,250) }));
     let selectedFrame = null;
     let selected = null;
