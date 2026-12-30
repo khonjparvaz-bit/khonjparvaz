@@ -23,6 +23,7 @@ const demoAdapter = {
   isDemo: true,
   async search(query) {
     return demoOffers.filter(o =>
+      (!query.departureDate || o.departureAt.slice(0, 10) === query.departureDate) &&
       (!query.origin || o.origin.toLowerCase() === String(query.origin).toLowerCase()) &&
       (!query.destination || o.destination.toLowerCase() === String(query.destination).toLowerCase())
     );

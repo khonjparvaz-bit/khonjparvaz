@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1b35"><title>پیگیری درخواست | خنج پرواز</title>
+<style>
+:root{--navy:#0b1b35;--blue:#36b9ed;--ink:#17263d;--muted:#66758a;--line:#dce5ef;--paper:#f4f7fb}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:Tahoma,"Segoe UI",sans-serif;line-height:1.9}
+header{background:var(--navy);color:#fff;padding:18px 22px}header a{color:#fff;text-decoration:none;font-weight:bold}
+main{width:min(720px,calc(100% - 28px));margin:42px auto}.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:26px;box-shadow:0 12px 35px #142d5010}
+h1{font-size:23px;color:var(--navy);margin:0 0 8px}.muted{color:var(--muted);font-size:13px;margin:0 0 22px}
+label{display:block;font-size:13px;color:var(--muted);margin:14px 0 5px}input{width:100%;height:48px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font:inherit}
+button{border:0;border-radius:10px;background:var(--blue);color:#05243a;font:inherit;font-weight:bold;padding:12px 24px;cursor:pointer;margin-top:18px}button:disabled{opacity:.6}
+#result{margin-top:18px;padding:14px;border-radius:10px;background:#f4f7fb;white-space:pre-wrap;overflow-wrap:anywhere}#result:empty{display:none}.price{font-size:22px;font-weight:bold;color:#087e8b}.status{font-weight:bold;color:var(--navy)}
+</style></head>
+<body><header><a href="/">خنج پرواز</a></header>
+<main><section class="card">
+<h1>پیگیری درخواست استعلام پرواز</h1>
+<p class="muted">شماره موبایل و کد پیگیری دریافتی هنگام ثبت درخواست را وارد کنید. قیمت فقط پس از تأیید آژانس نمایش داده می‌شود.</p>
+<form id="lookup">
+<label for="phone">شماره موبایل</label><input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0912xxxxxxx" required>
+<label for="code">کد پیگیری</label><input id="code" name="code" dir="ltr" autocomplete="off" placeholder="KP-..." required>
+<button id="submit" type="submit">پیگیری درخواست</button>
+</form><div id="result" role="status" aria-live="polite"></div>
+</section></main>
+<script>
+const form=document.getElementById('lookup'),button=document.getElementById('submit'),result=document.getElementById('result');
+form.addEventListener('submit',async event=>{
+ event.preventDefault();button.disabled=true;result.textContent='در حال بررسی اطلاعات…';
+ try{
+  const response=await fetch('/api/quote-requests/lookup',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({phone:document.getElementById('phone').value.trim(),trackingCode:document.getElementById('code').value.trim().toUpperCase()})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.found)throw new Error(data.error||'درخواستی با این مشخصات پیدا نشد.');
+  const q=data.request,faDate=value=>value?new Date(value).toLocaleDateString('fa-IR'):'—';
+  result.replaceChildren();
+  const lines=[
+   'وضعیت: '+({new:'ثبت شده؛ در انتظار بررسی',in_review:'در حال بررسی توسط آژانس',answered:'پاسخ داده شده',cancelled:'بسته شده'}[q.status]||q.status),
+   'مسیر: '+q.origin+' ← '+q.destination,
+   'تاریخ رفت: '+faDate(q.departureDate),
+   'تاریخ برگشت: '+faDate(q.returnDate),
+   'مسافران: '+q.passengers,
+   'نوع مسیر: '+(q.routeType==='domestic'?'داخلی':'خارجی')
+  ];
+  const details=document.createElement('p');details.textContent=lines.join('\n');result.appendChild(details);
+  if(q.status==='answered'){
+   const reply=document.createElement('p');reply.textContent='پاسخ آژانس: '+(q.adminReply||'—');result.appendChild(reply);
+   const price=document.createElement('p');price.className='price';price.textContent='قیمت تأییدشده: '+new Intl.NumberFormat('fa-IR').format(q.approvedPriceToman)+' تومان';result.appendChild(price);
+  }else{
+   const pending=document.createElement('p');pending.className='status';pending.textContent='هنوز قیمت نهایی تأیید نشده است. پس از بررسی آژانس دوباره پیگیری کنید.';result.appendChild(pending);
+  }
+ }catch(error){result.textContent=error.message||'خطا در پیگیری درخواست.';}
+ finally{button.disabled=false;}
+});
+</script></body></html>
