@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: khonjparvaz
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: feature/admin-auth-backend
+    buildCommand: npm --prefix backend install --omit=dev
+    startCommand: node backend/src/server.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ADMIN_USERNAME
+        value: khonjparvaz
+      - key: ADMIN_PASSWORD_HASH
+        sync: false

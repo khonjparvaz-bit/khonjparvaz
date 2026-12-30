@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><meta charset="utf-8">
+<style>.hidden{display:none}.a-dropdown li{padding:6px;cursor:pointer}</style>
+<div class="tab-form hidden" id="domestic-form">
+  <div data-test="origin" class="a-input"><input type="text"></div>
+  <div data-test="destination" class="a-input"><input type="text"></div>
+</div>
+<div class="tab-form" id="international-form">
+  <div data-test="origin" class="a-input"><input type="text" data-dropdown-id="route-popup"></div>
+  <div data-test="destination" class="a-input"><input type="text" data-dropdown-id="route-popup"></div>
+  <button type="button" id="search">جستجو</button>
+</div>
+<ul id="route-popup" class="a-dropdown"></ul>
+<script>
+const opts = Object.assign({ delay: 150, rebuild: false, clearOtherOnCommit: null,
+  cities: ['تهران', 'تهران (فرودگاه مهرآباد)', 'استانبول', 'استانبول جدید', 'شیراز', 'شیروان'] },
+  window.fixtureOptions || {});
+const popup = document.getElementById('route-popup');
+const form = document.getElementById('international-form');
+window.model = { origin: null, destination: null };
+window.submitted = 0;
+let owner = null, timer = null;
+form.querySelectorAll('input').forEach(input => {
+  input.id = 'al' + Math.floor(100000 + Math.random() * 900000);
+  const role = input.closest('[data-test]').getAttribute('data-test');
+  const render = () => {
+    popup.innerHTML = '';
+    const q = input.value.trim();
+    opts.cities.filter(c => q && c.includes(q)).forEach(c => {
+      const li = document.createElement('li');
+      li.textContent = c;
+      li.addEventListener('mousedown', e => e.preventDefault());
+      li.addEventListener('click', () => {
+        window.model[role] = c; input.value = c;
+        input.closest('.a-input').classList.remove('is-invalid');
+        popup.innerHTML = ''; owner = null;
+        const other = role === 'origin' ? 'destination' : 'origin';
+        if (opts.clearOtherOnCommit === other && !window.clearedOnce) {
+          window.clearedOnce = true; window.model[other] = null;
+          const o = form.querySelector('[data-test="' + other + '"] input');
+          o.value = ''; o.closest('.a-input').classList.add('is-invalid');
+        }
+      });
+      popup.appendChild(li);
+    });
+  };
+  const schedule = () => {
+    owner = role; window.model[role] = null; clearTimeout(timer);
+    timer = setTimeout(() => { render(); if (opts.rebuild) setTimeout(render, 120); }, opts.delay);
+  };
+  input.addEventListener('input', schedule);
+  input.addEventListener('focus', () => { if (input.value && !window.model[role]) schedule(); });
+  input.addEventListener('blur', () => {
+    if (!window.model[role]) { input.value = ''; input.closest('.a-input').classList.add('is-invalid'); }
+    if (owner === role) { popup.innerHTML = ''; owner = null; }
+  });
+});
+document.getElementById('search').addEventListener('click', () => { window.submitted++; });
+</script>
+</html>

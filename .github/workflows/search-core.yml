@@ -1,0 +1,28 @@
+name: Search core tests
+
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".github/workflows/search-core.yml"
+  push:
+    branches:
+      - "feature/search-engine-core"
+      - "feature/operator-browser-agent"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+        working-directory: backend
+      - run: npm test
+        working-directory: backend
+      - name: Build Docker image with Chromium
+        run: docker build -t khonjparvaz-operator-smoke -f backend/Dockerfile .
+      - name: Smoke test Chromium and admin page in Docker
+        run: docker run --rm --init khonjparvaz-operator-smoke node backend/scripts/container-smoke.js

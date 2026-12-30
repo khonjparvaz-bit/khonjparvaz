@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: khonjparvaz-admin-staging
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: feature/operator-browser-agent
+    autoDeployTrigger: off
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: APP_ENV
+        value: staging
+      - key: SEARCH_DEMO_ENABLED
+        value: "true"
+      - key: ADMIN_USERNAME
+        value: khonjparvaz
+      - key: ADMIN_PASSWORD_HASH
+        sync: false
+      - key: ADMIN_SETUP_TOKEN
+        sync: false
+      - key: OPERATOR_BROWSER_ENABLED
+        value: "true"
+      - key: OPERATOR_MAX_SESSIONS
+        value: "1"
