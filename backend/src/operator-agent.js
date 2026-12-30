@@ -524,7 +524,7 @@ async function searchAlibabaFlights(query) {
         const label = norm(el.innerText || el.textContent);
         const href = el.getAttribute('href') || '';
         let routePath = '';
-        try { routePath = new URL(href, location.origin).pathname.replace(/\\/+$/, ''); } catch {}
+        try { routePath = new URL(href, location.origin).pathname.replace(/\/+$/, ''); } catch {}
         const routeHref = wanted === 'international' ? routePath === '/iranout' :
           wanted === 'domestic' ? routePath === '/iranin' : false;
         if ((!label || label.length > 50 || !phraseList.some(rx => rx.test(label))) && !routeHref) continue;
@@ -591,7 +591,7 @@ async function searchAlibabaFlights(query) {
           wanted === 'domestic' ? '/iranin' : '';
         const routeLinks = expectedPath ? Array.from(document.querySelectorAll('a[href]')).filter(el => {
           if (!visible(el)) return false;
-          try { return new URL(el.getAttribute('href'), location.origin).pathname.replace(/\\/+$/, '') === expectedPath; }
+          try { return new URL(el.getAttribute('href'), location.origin).pathname.replace(/\/+$/, '') === expectedPath; }
           catch { return false; }
         }) : [];
         if (routeLinks.length > 1) throw new Error('پیوند مسیر دقیق تأمین‌کننده تکراری است؛ کلیک انجام نشد.');
@@ -627,7 +627,7 @@ async function searchAlibabaFlights(query) {
         const routeSpecific = expectedPath
           ? unique.filter(node => {
               if (node.tagName !== 'A') return false;
-              try { return new URL(node.getAttribute('href'), location.origin).pathname.replace(/\\/+$/, '') === expectedPath; }
+              try { return new URL(node.getAttribute('href'), location.origin).pathname.replace(/\/+$/, '') === expectedPath; }
               catch { return false; }
             })
           : [];
