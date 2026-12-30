@@ -561,7 +561,10 @@ async function searchAlibabaFlights(query) {
       unique.sort((a,b) => Number(b.active)-Number(a.active));
       const chosen = unique[0];
       if (!chosen) return { found:false, visibleLabels:visibleNodes
-        .map(el => norm(el.innerText || el.textContent)).filter(x => x && x.length <= 45).slice(0,35) };
+        .map(el => norm(el.innerText || el.textContent)).filter(x => x && x.length <= 45).slice(0,35),
+        visibleLinks:Array.from(document.querySelectorAll('a[href]')).filter(visible).slice(0,40).map(a => ({
+          label:norm(a.innerText || a.textContent).slice(0,80), href:a.getAttribute('href') || ''
+        })) };
       return { found:true, label:chosen.label, active:chosen.active, tag:chosen.tag,
         attrs:chosen.attrs, chain:chosen.chain, element:chosen.control };
     }, { phrasesSource: phrases.map(rx => ({ source:rx.source, flags:rx.flags })) }).catch(error =>
