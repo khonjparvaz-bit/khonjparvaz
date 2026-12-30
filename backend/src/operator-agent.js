@@ -622,12 +622,12 @@ async function searchAlibabaFlights(query) {
         // inside li[role=tab]. Both share one rectangle, so area ranking
         // incorrectly reports two equal controls. Prefer only the exact
         // observed supplier link; do not guess among duplicate links.
-        const expectedPath = wanted === 'international' ? '/iranout' :
+        const expectedRoutePath = wanted === 'international' ? '/iranout' :
           wanted === 'domestic' ? '/iranin' : '';
-        const routeSpecific = expectedPath
+        const routeSpecific = expectedRoutePath
           ? unique.filter(node => {
               if (node.tagName !== 'A') return false;
-              try { return new URL(node.getAttribute('href'), location.origin).pathname.replace(/\/+$/, '') === expectedPath; }
+              try { return new URL(node.getAttribute('href'), location.origin).pathname.replace(/\/+$/, '') === expectedRoutePath; }
               catch { return false; }
             })
           : [];
