@@ -523,8 +523,10 @@ async function searchAlibabaFlights(query) {
       for (const el of visibleNodes) {
         const label = norm(el.innerText || el.textContent);
         const href = el.getAttribute('href') || '';
-        const routeHref = wanted === 'international' ? /^\/iranout\/?(?:[?#].*)?$/.test(href) :
-          wanted === 'domestic' ? /^\/iranin\/?(?:[?#].*)?$/.test(href) : false;
+        let routePath = '';
+        try { routePath = new URL(href, location.origin).pathname.replace(/\\/+$/, ''); } catch {}
+        const routeHref = wanted === 'international' ? routePath === '/iranout' :
+          wanted === 'domestic' ? routePath === '/iranin' : false;
         if ((!label || label.length > 50 || !phraseList.some(rx => rx.test(label))) && !routeHref) continue;
         let control = el;
         for (let depth = 0; depth < 6 && control; depth++, control = control.parentElement) {
@@ -582,8 +584,13 @@ async function searchAlibabaFlights(query) {
         const norm = v => String(v || '').replace(/[\s\u00a0]+/g, ' ').trim().toLowerCase();
         const visible = el => { const r=el.getBoundingClientRect(),s=getComputedStyle(el);
           return r.width>0&&r.height>0&&s.display!=='none'&&s.visibility!=='hidden'; };
-        const routeSelector = wanted === 'international' ? 'a[href="/iranout"]' : '';
-        const routeLinks = routeSelector ? Array.from(document.querySelectorAll(routeSelector)).filter(visible) : [];
+        const expectedPath = wanted === 'international' ? '/iranout' :
+          wanted === 'domestic' ? '/iranin' : '';
+        const routeLinks = expectedPath ? Array.from(document.querySelectorAll('a[href]')).filter(el => {
+          if (!visible(el)) return false;
+          try { return new URL(el.getAttribute('href'), location.origin).pathname.replace(/\\/+$/, '') === expectedPath; }
+          catch { return false; }
+        }) : [];
         if (routeLinks.length > 1) throw new Error('پیوند مسیر دقیق تأمین‌کننده تکراری است؛ کلیک انجام نشد.');
         const candidates = routeLinks.length === 1 ? routeLinks :
           Array.from(document.querySelectorAll('a,button,[role="tab"],[role="button"],[aria-controls],[data-tab],[data-testid],[onclick],li,div,span'))
@@ -612,8 +619,14 @@ async function searchAlibabaFlights(query) {
         // inside li[role=tab]. Both share one rectangle, so area ranking
         // incorrectly reports two equal controls. Prefer only the exact
         // observed supplier link; do not guess among duplicate links.
-        const routeSpecific = wanted === 'international'
-          ? unique.filter(node => node.matches('a[href="/iranout"]'))
+        const expectedPath = wanted === 'international' ? '/iranout' :
+          wanted === 'domestic' ? '/iranin' : '';
+        const routeSpecific = expectedPath
+          ? unique.filter(node => {
+              if (node.tagName !== 'A') return false;
+              try { return new URL(node.getAttribute('href'), location.origin).pathname.replace(/\\/+$/, '') === expectedPath; }
+              catch { return false; }
+            })
           : [];
         if (routeSpecific.length > 1) throw new Error('پیوند دقیق تب خارجی تکراری است؛ کلیک انجام نشد.');
         const pool = routeSpecific.length === 1 ? routeSpecific : (semantic.length ? semantic : unique);
